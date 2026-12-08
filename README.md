@@ -1,4 +1,4 @@
-# Eevee
+# Eevee (formerly known as Friday)
 
 Eevee is my attempt at building a Jarvis style personal AI assistant that runs
 locally, on my own machine, under my own control. Not a chatbot in a browser
