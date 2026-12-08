@@ -1,0 +1,104 @@
+{
+    "places": [
+        {
+            "formattedAddress": "200 E Martin St, Raleigh, NC 27601, USA",
+            "location": {
+                "latitude": 35.776658,
+                "longitude": -78.636477
+            },
+            "rating": 4.9,
+            "userRatingCount": 26,
+            "displayName": {
+                "text": "Kokoro Ramen and Izakaya",
+                "languageCode": "en"
+            },
+            "primaryTypeDisplayName": {
+                "text": "Japanese Restaurant",
+                "languageCode": "en-US"
+            },
+            "currentOpeningHours": {
+                "openNow": false
+            }
+        },
+        {
+            "formattedAddress": "222 Glenwood Ave Apt 117, Raleigh, NC 27603, USA",
+            "location": {
+                "latitude": 35.7834748,
+                "longitude": -78.6472117
+            },
+            "rating": 4.4,
+            "userRatingCount": 1068,
+            "displayName": {
+                "text": "Sushi O | Bistro & Sushi Bar",
+                "languageCode": "en"
+            },
+            "primaryTypeDisplayName": {
+                "text": "Sushi Restaurant",
+                "languageCode": "en-US"
+            },
+            "currentOpeningHours": {
+                "openNow": true
+            }
+        },
+        {
+            "formattedAddress": "2409 Crabtree Blvd St 104, Raleigh, NC 27604, USA",
+            "location": {
+                "latitude": 35.8052317,
+                "longitude": -78.61325959999999
+            },
+            "rating": 4.8,
+            "userRatingCount": 935,
+            "displayName": {
+                "text": "Miso Ramen Bar Raleigh",
+                "languageCode": "en"
+            },
+            "primaryTypeDisplayName": {
+                "text": "Restaurant",
+                "languageCode": "en-US"
+            },
+            "currentOpeningHours": {
+                "openNow": false
+            }
+        },
+        {
+            "formattedAddress": "402 Oberlin Rd Ste 120, Raleigh, NC 27605, USA",
+            "location": {
+                "latitude": 35.790165699999996,
+                "longitude": -78.6627856
+            },
+            "rating": 4.5,
+            "userRatingCount": 990,
+            "displayName": {
+                "text": "Iso Iso Ramen & Bar",
+                "languageCode": "en"
+            },
+            "primaryTypeDisplayName": {
+                "text": "Ramen Restaurant",
+                "languageCode": "en-US"
+            },
+            "currentOpeningHours": {
+                "openNow": false
+            }
+        },
+        {
+            "formattedAddress": "3800 Glenwood Ave Ste 110, Raleigh, NC 27612, USA",
+            "location": {
+                "latitude": 35.831765499999996,
+                "longitude": -78.6662624
+            },
+            "rating": 4.5,
+            "userRatingCount": 52,
+            "displayName": {
+                "text": "Monya Ramen",
+                "languageCode": "en"
+            },
+            "primaryTypeDisplayName": {
+                "text": "Ramen Restaurant",
+                "languageCode": "en-US"
+            },
+            "currentOpeningHours": {
+                "openNow": false
+            }
+        }
+    ]
+}

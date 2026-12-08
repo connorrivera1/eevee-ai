@@ -1,0 +1,207 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-06-01T08:52:28Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    {
+      "type": "node",
+      "id": 1055457666,
+      "lat": 35.7760831,
+      "lon": -78.6359932,
+      "tags": {
+        "amenity": "restaurant",
+        "cuisine": "american",
+        "name": "Big Ed's City Market Restaurant",
+        "opening_hours": "Mo-Fr 7:00-14:00;Sa 7:00-12:00;Su 8:00-13:00",
+        "phone": "+1-919-836-9909",
+        "website": "http://www.bigedscitymarket.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1055457691,
+      "lat": 35.7763657,
+      "lon": -78.6364362,
+      "tags": {
+        "addr:city": "Raleigh",
+        "addr:housenumber": "205",
+        "addr:postcode": "27601",
+        "addr:state": "NC",
+        "addr:street": "Wolfe Street",
+        "amenity": "restaurant",
+        "name": "Woody's at City Market",
+        "opening_hours": "Mo-Su 11:00-02:00",
+        "outdoor_seating": "yes",
+        "website": "https://woodyscitymarket.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2566339185,
+      "lat": 35.7773891,
+      "lon": -78.6367708,
+      "tags": {
+        "amenity": "pub",
+        "name": "Tir Na Nog Irish Pub"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2566339186,
+      "lat": 35.7772541,
+      "lon": -78.6367789,
+      "tags": {
+        "amenity": "restaurant",
+        "cuisine": "lao;thai",
+        "name": "Bida Manda"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2566377007,
+      "lat": 35.7756429,
+      "lon": -78.6365704,
+      "tags": {
+        "addr:city": "Raleigh",
+        "addr:housenumber": "329",
+        "addr:postcode": "27601",
+        "addr:state": "NC",
+        "addr:street": "South Blount Street",
+        "amenity": "restaurant",
+        "cuisine": "mexican",
+        "name": "El Rodeo Mexican Restaurant",
+        "phone": "+1-919-829-0777",
+        "website": "https://elrodeorest.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3311658572,
+      "lat": 35.7758905,
+      "lon": -78.63571,
+      "tags": {
+        "amenity": "restaurant",
+        "cuisine": "italian",
+        "name": "Vic's Italian Restaurant",
+        "opening_hours": "Mo-Th 11:00-22:00;Fr-Sa 11:00-23:00;Su 11:00-21:00",
+        "phone": "+1 919-829-7090",
+        "website": "http://www.vicsitalianrestaurant.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4544087503,
+      "lat": 35.7767257,
+      "lon": -78.6368709,
+      "tags": {
+        "addr:city": "Raleigh",
+        "addr:country": "US",
+        "addr:housenumber": "134",
+        "addr:postcode": "27601",
+        "addr:state": "NC",
+        "addr:street": "East Martin Street",
+        "amenity": "cafe",
+        "contact:email": "info@42lawrence.com",
+        "contact:facebook": "https://www.facebook.com/42lawrence",
+        "contact:phone": "+1-919-322-1668",
+        "contact:website": "http://www.42lawrence.com/",
+        "name": "42 & Lawrence"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6441803385,
+      "lat": 35.7773044,
+      "lon": -78.6368609,
+      "tags": {
+        "addr:housenumber": "218",
+        "addr:postcode": "27601",
+        "addr:street": "South Blount Street",
+        "amenity": "restaurant",
+        "contact:facebook": "brewerybhavana",
+        "contact:instagram": "brewerybhavana",
+        "cuisine": "chinese",
+        "email": "info@brewerybhavana.com",
+        "name": "Brewery Bhavana",
+        "opening_hours": "Su 11:30-21:00; Mo-Th 11:30-22:00; Fr-Sa 11:30-23:00",
+        "phone": "+1 919-829-9998",
+        "self_service": "no",
+        "website": "https://brewerybhavana.com/location/taproom/",
+        "website:menu": "https://brewerybhavana.com/food-menu/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7105920248,
+      "lat": 35.7756429,
+      "lon": -78.6370845,
+      "tags": {
+        "addr:city": "Raleigh",
+        "addr:housenumber": "145",
+        "addr:postcode": "27601",
+        "addr:state": "NC",
+        "addr:street": "East Davie Street",
+        "amenity": "cafe",
+        "name": "Sir Walter Coffee",
+        "opening_hours": "Su-We 07:00-20:00; Th-Sa 07:00-24:00",
+        "outdoor_seating": "yes",
+        "phone": "+19193220019",
+        "website": "https://raleigh.sirwaltercoffee.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7106006234,
+      "lat": 35.7758939,
+      "lon": -78.6365895,
+      "tags": {
+        "addr:city": "Raleigh",
+        "addr:housenumber": "321",
+        "addr:postcode": "27601",
+        "addr:state": "NC",
+        "addr:street": "South Blount Street",
+        "amenity": "restaurant",
+        "cuisine": "asian",
+        "name": "MoFu Shoppe",
+        "opening_hours": "Mo 17:00-22:00; Tu-Th 11:30-22:00; Fr-Sa 11:30-23:00",
+        "phone": "+1-919-301-8465",
+        "website": "https://www.mofushoppe.com"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11805815216,
+      "lat": 35.7753896,
+      "lon": -78.6368743,
+      "tags": {
+        "addr:city": "Raleigh",
+        "addr:housenumber": "444",
+        "addr:postcode": "27601",
+        "addr:state": "NC",
+        "addr:street": "South Blount Street",
+        "addr:unit": "101",
+        "amenity": "bar",
+        "brewery": "various",
+        "min_age": "21",
+        "name": "The Davie"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13030096288,
+      "lat": 35.7756624,
+      "lon": -78.6374464,
+      "tags": {
+        "amenity": "fast_food",
+        "brand": "Domino's",
+        "brand:wikidata": "Q839466",
+        "cuisine": "pizza",
+        "name": "Domino's",
+        "takeaway": "yes"
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+[package]
+name = "eevee-voice"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+silero = { version = "0.6.0", optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[features]
+default = []
+silero-vad = ["dep:silero"]
+
+[lib]
+path = "src/lib.rs"
+
+[[example]]
+name = "silero_probe"
+required-features = ["silero-vad"]
