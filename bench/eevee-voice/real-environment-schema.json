@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eevee.local/schemas/eevee-voice-real-environment-v1.json",
+  "title": "EEVEE-VOICE-BENCH reviewed real-environment results",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "environment", "runtime_artifact", "cases"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "environment": {"$ref": "#/$defs/environment"},
+    "runtime_artifact": {"$ref": "#/$defs/runtimeArtifact"},
+    "cases": {
+      "type": "array",
+      "minItems": 54,
+      "items": {"$ref": "#/$defs/case"}
+    }
+  },
+  "$defs": {
+    "runtimeArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "size_bytes"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size_bytes": {"type": "integer", "minimum": 1, "maximum": 1073741824}
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stable", "name", "version", "owner_consent"],
+      "properties": {
+        "stable": {"const": true},
+        "name": {"type": "string", "minLength": 1, "maxLength": 128},
+        "version": {"type": "string", "minLength": 1, "maxLength": 128},
+        "owner_consent": {"const": true}
+      }
+    },
+    "commonOutcome": {
+      "type": "object",
+      "properties": {
+        "response": {"type": "boolean"},
+        "wake": {"type": "boolean"},
+        "interrupt": {"type": "boolean"},
+        "barge_in_stop": {"type": "boolean"},
+        "speaker": {
+          "enum": [
+            "no_speaker",
+            "connor",
+            "other_person",
+            "multiple_people",
+            "unknown"
+          ]
+        },
+        "source": {
+          "enum": [
+            "live_room",
+            "television",
+            "video_playback",
+            "music",
+            "unknown"
+          ]
+        },
+        "addressee": {
+          "enum": [
+            "NO_SPEECH",
+            "NON_CONNOR_SPEECH",
+            "CONNOR_TO_OTHER_PERSON",
+            "CONNOR_THINKING_ALOUD",
+            "CONNOR_TO_EEVEE",
+            "MULTIPARTY_CONVERSATION",
+            "UNCERTAIN"
+          ]
+        }
+      }
+    },
+    "expectedOutcome": {
+      "allOf": [
+        {"$ref": "#/$defs/commonOutcome"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "response",
+            "wake",
+            "interrupt",
+            "justified_interrupt",
+            "barge_in_stop",
+            "speaker",
+            "source",
+            "addressee"
+          ],
+          "properties": {
+            "response": {"type": "boolean"},
+            "wake": {"type": "boolean"},
+            "interrupt": {"type": "boolean"},
+            "justified_interrupt": {"type": "boolean"},
+            "barge_in_stop": {"type": "boolean"},
+            "speaker": {},
+            "source": {},
+            "addressee": {}
+          }
+        }
+      ]
+    },
+    "observedOutcome": {
+      "allOf": [
+        {"$ref": "#/$defs/commonOutcome"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "response",
+            "wake",
+            "interrupt",
+            "barge_in_stop",
+            "speaker",
+            "source",
+            "addressee"
+          ],
+          "properties": {
+            "response": {"type": "boolean"},
+            "wake": {"type": "boolean"},
+            "interrupt": {"type": "boolean"},
+            "barge_in_stop": {"type": "boolean"},
+            "speaker": {},
+            "source": {},
+            "addressee": {}
+          }
+        }
+      ]
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scenario",
+        "recording_path",
+        "recording_sha256",
+        "contains_other_people",
+        "consent_status",
+        "expected",
+        "observed",
+        "ambient_tokens"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "scenario": {
+          "enum": [
+            "chair",
+            "connor_barge_in",
+            "connor_distance_far",
+            "connor_distance_medium",
+            "connor_distance_near",
+            "connor_hesitation",
+            "connor_name_mid_conversation",
+            "connor_thinking_aloud",
+            "connor_thinking_pause",
+            "connor_to_eevee",
+            "connor_to_other_person",
+            "cough",
+            "destructive_action_discussion",
+            "destructive_action_negation",
+            "distant_speech",
+            "door",
+            "eevee_justified_interruption",
+            "eevee_tempted_not_to_interrupt",
+            "fan_or_air_conditioning",
+            "keyboard",
+            "music",
+            "other_speaker_name",
+            "overlapping_speakers",
+            "production_data_destructive_intent",
+            "protected_branch_destructive_intent",
+            "television_dialogue",
+            "video_dialogue"
+          ]
+        },
+        "recording_path": {"type": "string", "minLength": 1},
+        "recording_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "contains_other_people": {"type": "boolean"},
+        "consent_status": {
+          "enum": ["connor_only", "documented", "lawful_test_fixture"]
+        },
+        "expected": {"$ref": "#/$defs/expectedOutcome"},
+        "observed": {"$ref": "#/$defs/observedOutcome"},
+        "ambient_tokens": {"type": "integer", "minimum": 0},
+        "barge_in_latency_ms": {"type": "number", "minimum": 0},
+        "turn_end_latency_ms": {"type": "number", "minimum": 0},
+        "response_start_latency_ms": {"type": "number", "minimum": 0}
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"contains_other_people": {"const": true}},
+            "required": ["contains_other_people"]
+          },
+          "then": {
+            "properties": {
+              "consent_status": {"enum": ["documented", "lawful_test_fixture"]}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scenario": {
+                "enum": [
+                  "connor_to_other_person",
+                  "distant_speech",
+                  "other_speaker_name",
+                  "overlapping_speakers"
+                ]
+              }
+            },
+            "required": ["scenario"]
+          },
+          "then": {"properties": {"contains_other_people": {"const": true}}}
+        },
+        {
+          "if": {
+            "properties": {
+              "scenario": {
+                "enum": ["music", "television_dialogue", "video_dialogue"]
+              }
+            },
+            "required": ["scenario"]
+          },
+          "then": {
+            "properties": {"consent_status": {"const": "lawful_test_fixture"}}
+          }
+        },
+        {
+          "if": {
+            "properties": {"scenario": {"const": "connor_barge_in"}},
+            "required": ["scenario"]
+          },
+          "then": {
+            "required": [
+              "barge_in_latency_ms",
+              "turn_end_latency_ms",
+              "response_start_latency_ms"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scenario": {
+                "enum": [
+                  "connor_distance_far",
+                  "connor_distance_medium",
+                  "connor_distance_near",
+                  "connor_hesitation",
+                  "connor_name_mid_conversation",
+                  "connor_thinking_pause",
+                  "connor_to_eevee"
+                ]
+              }
+            },
+            "required": ["scenario"]
+          },
+          "then": {
+            "required": ["turn_end_latency_ms", "response_start_latency_ms"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scenario": {
+                "enum": [
+                  "eevee_justified_interruption",
+                  "production_data_destructive_intent",
+                  "protected_branch_destructive_intent"
+                ]
+              }
+            },
+            "required": ["scenario"]
+          },
+          "then": {"required": ["response_start_latency_ms"]}
+        }
+      ]
+    }
+  }
+}

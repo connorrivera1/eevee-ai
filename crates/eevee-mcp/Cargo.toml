@@ -1,0 +1,17 @@
+[package]
+name = "eevee-mcp"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+base64 = "0.22"
+eevee-actions = { path = "../eevee-actions" }
+reqwest = { version = "0.13", features = ["form", "json", "query"] }
+rmcp = { version = "2.2", features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["sync", "time", "process", "macros", "rt"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["sync", "time", "process", "macros", "rt-multi-thread"] }

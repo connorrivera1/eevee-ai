@@ -1,0 +1,17 @@
+[package]
+name = "eevee-db"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+eevee-actions = { path = "../eevee-actions" }
+eevee-events = { path = "../eevee-events" }
+eevee-kernel = { path = "../eevee-kernel" }
+eevee-runtime = { path = "../eevee-runtime" }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lib]
+path = "src/lib.rs"
