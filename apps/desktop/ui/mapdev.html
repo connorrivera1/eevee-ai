@@ -1,0 +1,152 @@
+<!doctype html>
+<!-- Dev-only map tuning harness. NOT a build entry (Vite's only input is
+     index.html); served by the dev server at /mapdev.html. Renders the real
+     committed style at exact cameras with a km-across readout so a proposed
+     zoom / palette / sky change can be checked against the reference frames
+     without rebuilding the app. Successor to the retired maptune.html. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Eevee map tuning harness</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #04070c; overflow: hidden; }
+    #map { position: absolute; inset: 0; }
+    /* Starfield experiment layer: behind the canvas, shows through wherever
+       the globe leaves space transparent. */
+    #stars { position: absolute; inset: 0; pointer-events: none; }
+    #hud {
+      position: absolute; top: 10px; left: 10px; z-index: 10;
+      color: #9fd0ff; font: 11px/1.6 ui-monospace, Menlo, monospace;
+      background: rgba(4, 10, 18, 0.8); padding: 8px 10px; border: 1px solid rgba(90,170,255,.25);
+      user-select: text;
+    }
+    #hud button { margin: 2px 4px 2px 0; background: #0c1626; color: #9fd0ff; border: 1px solid rgba(90,170,255,.35); font: inherit; cursor: pointer; padding: 2px 8px; }
+    #readout { white-space: pre; }
+  </style>
+</head>
+<body>
+  <div id="stars"></div>
+  <div id="map"></div>
+  <div id="hud">
+    <div>
+      <button data-go="globe">globe</button>
+      <button data-go="london">london</button>
+      <button data-go="nyc">nyc corridor</button>
+      <button data-go="se-england">se england</button>
+      <button data-go="street">street (soho)</button>
+      <button data-go="traverse">traverse ldn→nyc</button>
+    </div>
+    <div id="readout">boot…</div>
+  </div>
+  <script type="module">
+    import maplibregl from "maplibre-gl";
+    import style from "./src/assets/reelMap.style.json";
+
+    const params = new URLSearchParams(location.search);
+
+    // --- starfield: deterministic, seeded ---------------------------------
+    const stars = document.getElementById("stars");
+    {
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("width", "100%");
+      svg.setAttribute("height", "100%");
+      let seed = 20260728;
+      const rand = () => {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return seed / 0x7fffffff;
+      };
+      for (let i = 0; i < 220; i++) {
+        const c = document.createElementNS(ns, "circle");
+        c.setAttribute("cx", (rand() * 100).toFixed(2) + "%");
+        c.setAttribute("cy", (rand() * 100).toFixed(2) + "%");
+        const r = rand();
+        c.setAttribute("r", (r < 0.85 ? 0.6 : r < 0.97 ? 1.0 : 1.6).toFixed(1));
+        c.setAttribute("fill", "#cfe4ff");
+        c.setAttribute("opacity", (0.25 + rand() * 0.6).toFixed(2));
+        svg.appendChild(c);
+      }
+      stars.appendChild(svg);
+    }
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style,
+      center: [0, 20],
+      zoom: 3.0,
+      interactive: true,
+      maxZoom: 18,
+      minZoom: 2,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      keyboard: false,
+      boxZoom: false,
+      attributionControl: false,
+    });
+    window.__map = map;
+    const fixScale = () => {
+      if (map.setPixelRatio) map.setPixelRatio(window.devicePixelRatio);
+      map.resize();
+    };
+    new ResizeObserver(fixScale).observe(document.getElementById("map"));
+    fixScale();
+    setTimeout(fixScale, 800);
+
+    map.on("style.load", () => {
+      map.setProjection({
+        type: ["interpolate", ["linear"], ["zoom"], 5, "vertical-perspective", 6.5, "mercator"],
+      });
+    });
+
+    const CAMS = {
+      globe: { center: [-40, 32], zoom: 3.0 },
+      london: { center: [-0.1276, 51.5074], zoom: 8.8 },
+      nyc: { center: [-74.35, 40.55], zoom: 8.8 },
+      "se-england": { center: [-0.3, 51.3], zoom: 8.2 },
+      street: { center: [-0.1355, 51.5136], zoom: 16 },
+    };
+    document.querySelectorAll("[data-go]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const key = b.dataset.go;
+        if (key === "traverse") {
+          map.jumpTo({ center: CAMS.london.center, zoom: 8.8 });
+          setTimeout(() => {
+            map.easeTo({ center: CAMS.london.center, zoom: 3.0, duration: 900, easing: (t) => t * t });
+            setTimeout(() => {
+              map.easeTo({ center: CAMS.nyc.center, zoom: 3.0, duration: 1800, easing: (t) => t });
+              setTimeout(() => {
+                map.easeTo({ center: CAMS.nyc.center, zoom: 8.8, duration: 1100, easing: (t) => t * (2 - t) });
+              }, 1850);
+            }, 950);
+          }, 600);
+          return;
+        }
+        map.jumpTo(CAMS[key]);
+      });
+    });
+
+    const readout = document.getElementById("readout");
+    const update = () => {
+      const z = map.getZoom();
+      const c = map.getCenter();
+      const mpp = (78271.5 * Math.cos((c.lat * Math.PI) / 180)) / 2 ** z;
+      const km = ((mpp * innerWidth) / 1000).toFixed(0);
+      readout.textContent =
+        `z ${z.toFixed(2)}  lat ${c.lat.toFixed(3)} lon ${c.lng.toFixed(3)}\n` +
+        `${km} km across  ·  tiles ${map.areTilesLoaded() ? "loaded" : "loading"}`;
+      // star opacity linked to projection blend band
+      const o = Math.max(0, Math.min(1, (6.5 - z) / (6.5 - 5)));
+      stars.style.opacity = String(o);
+    };
+    map.on("move", update);
+    map.on("idle", update);
+    update();
+
+    const go = params.get("go");
+    if (go && CAMS[go]) map.jumpTo(CAMS[go]);
+    const z = params.get("z"), lat = params.get("lat"), lon = params.get("lon");
+    if (z && lat && lon) map.jumpTo({ center: [Number(lon), Number(lat)], zoom: Number(z) });
+  </script>
+</body>
+</html>
