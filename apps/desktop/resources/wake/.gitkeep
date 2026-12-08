@@ -1,0 +1,6 @@
+Populated by script/build_and_run.sh before the bundle is built: the
+eevee-wake helper and whichever wake-word models have been trained.
+
+Kept in git so the directory exists for a fresh checkout — Tauri's resource
+glob needs something to match, and a build must not fail because nobody has
+trained a wake word yet.

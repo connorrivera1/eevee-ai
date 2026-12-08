@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Eevee uses the microphone for voice commands.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Eevee uses the camera only when you open the local camera view or optional hand gesture controls.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Eevee reads your calendar so she can tell you what you have on, and adds events when you ask her to.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>Eevee reads your calendar so she can tell you what you have on, and adds events when you ask her to.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Eevee uses speech recognition to understand your voice commands.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Eevee uses macOS Automation to inspect your running Mail and media apps and to carry out the app actions you ask for.</string>
+  <!-- Her memory lives in the owner's Obsidian vault under ~/Documents, so every
+       deputy that reads goals.md touches a TCC-protected path. Without these
+       keys macOS never asks and never lists her in Privacy & Security — it just
+       denies, and a denied read there does not fail, it parks in open(). On
+       2026-08-06 that silently killed five deputies in a row, each dying two
+       steps in with nothing written to any log. -->
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Eevee keeps her memory as notes in your Obsidian vault, which lives in your Documents folder.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Eevee reads and writes files you point her at on your Desktop.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Eevee reads and writes files you point her at in Downloads.</string>
+</dict>
+</plist>

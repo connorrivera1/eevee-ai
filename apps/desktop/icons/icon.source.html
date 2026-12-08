@@ -1,0 +1,145 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  /*
+   * E.E.V.E.E app icon — THE PLEXUS BALL on paper (owner, 2026-08-07
+   * 00:41: "change the dock icon to the lined-ball that you made. Make
+   * sure the icon has a lot of detail").
+   *
+   * The mark is the crew core: a two-shell 3D network sphere, dots joined
+   * by depth-shaded lines, frozen at a lit rotation. The geometry below is
+   * `ui/src/CrewCore.tsx`'s own build() with the SAME seed, so the icon
+   * cannot drift from the product's ball; the point count is raised for
+   * icon density ("a lot of detail") the way a still frame can afford and
+   * a 30fps canvas cannot.
+   *
+   * NAVY plate + blueprint grid + an azure wash: the app's own ground, so
+   * the icon is the ball as it actually appears in the product (owner,
+   * 2026-08-10: make the dock icon "look like the new dark ball and not
+   * the ball from the light mode"). Big Sur plate radius, transparent
+   * corners, 2048 master.
+   *
+   * The MESH colours are deliberately untouched by that change. They are
+   * `CrewCore.tsx`'s own values, and the ball is drawn on the same dark
+   * ground in both places now, so the icon and the product's crew globe
+   * are the same object lit the same way — which is the entire reason this
+   * file re-runs that geometry instead of tracing it.
+   */
+  html, body { margin: 0; width: 1024px; height: 1024px; background: transparent; }
+  .plate {
+    position: absolute;
+    left: 100px; top: 100px;
+    width: 824px; height: 824px;
+    border-radius: 184px;
+    overflow: hidden;
+    background:
+      radial-gradient(64% 54% at 50% 44%, rgba(46,155,255,0.13), transparent 72%),
+      #0a0f17;
+  }
+  .grid {
+    position: absolute; inset: 0;
+    background-image:
+      repeating-linear-gradient(to right, rgba(154,170,188,0.10) 0 1.5px, transparent 1.5px 46px),
+      repeating-linear-gradient(to bottom, rgba(154,170,188,0.10) 0 1.5px, transparent 1.5px 46px);
+  }
+  canvas { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div class="plate">
+  <div class="grid"></div>
+  <canvas id="ball" width="824" height="824"></canvas>
+</div>
+<script>
+  // CrewCore.build(), same LCG seed, denser shells for the still frame.
+  const SEED = 20260807;
+  let state = SEED;
+  const rand = () => {
+    state = (state * 1103515245 + 12345) & 0x7fffffff;
+    return state / 0x7fffffff;
+  };
+  const points = [];
+  const shell = (count, radius) => {
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < count; i += 1) {
+      const y = 1 - (i / (count - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const theta = golden * i + rand() * 0.35;
+      points.push({
+        x: Math.cos(theta) * r * radius,
+        y: y * radius,
+        z: Math.sin(theta) * r * radius,
+        shell: radius,
+      });
+    }
+  };
+  shell(240, 1);
+  shell(110, 0.55);
+  const links = [];
+  const LINK_ARC = 0.34;
+  for (let a = 0; a < points.length; a += 1) {
+    for (let b = a + 1; b < points.length; b += 1) {
+      const pa = points[a], pb = points[b];
+      const dot = (pa.x*pb.x + pa.y*pb.y + pa.z*pb.z) / (pa.shell*pb.shell);
+      const arc = Math.acos(Math.min(1, Math.max(-1, dot)));
+      if (pa.shell === pb.shell && arc < LINK_ARC * (pa.shell === 1 ? 1 : 1.5)) links.push([a, b]);
+      else if (pa.shell !== pb.shell && arc < 0.13) links.push([a, b]);
+    }
+  }
+
+  const canvas = document.getElementById("ball");
+  const ctx = canvas.getContext("2d");
+  const W = 824, H = 824;
+  const R = W * 0.365;
+  const cx = W / 2, cy = H / 2;
+  // The frozen pose: the same tilt the app uses, yaw chosen so the lit
+  // band crosses the upper-left shoulder like the crew page usually shows.
+  const pitch = 0.42, yaw = 0.9, bandAt = 2.4;
+  const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+
+  const projected = points.map((p) => {
+    const x1 = p.x * cosY + p.z * sinY;
+    const z1 = -p.x * sinY + p.z * cosY;
+    const y1 = p.y * cosP - z1 * sinP;
+    const z2 = p.y * sinP + z1 * cosP;
+    const lon = Math.atan2(p.z, p.x);
+    let bd = Math.abs(lon - bandAt);
+    if (bd > Math.PI) bd = Math.PI * 2 - bd;
+    const band = Math.max(0, 1 - bd / 0.9);
+    return {
+      sx: cx + x1 * R,
+      sy: cy + y1 * R,
+      depth: (z2 + 1.15) / 2.3,
+      band,
+      shell: p.shell,
+    };
+  });
+
+  for (const [a, b] of links) {
+    const pa = projected[a], pb = projected[b];
+    const depth = (pa.depth + pb.depth) / 2;
+    const band = Math.max(pa.band, pb.band);
+    const alpha = Math.min(0.42, 0.06 + depth * 0.22 + band * 0.2);
+    ctx.strokeStyle = `rgba(46, 120, 235, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = 1.1 + depth * 1.7;
+    ctx.beginPath();
+    ctx.moveTo(pa.sx, pa.sy);
+    ctx.lineTo(pb.sx, pb.sy);
+    ctx.stroke();
+  }
+  for (const p of projected) {
+    const radius = (p.shell === 1 ? 2.6 : 1.9) * (0.8 + p.depth);
+    const alpha = 0.3 + p.depth * 0.5 + p.band * 0.2;
+    ctx.fillStyle = p.band > 0.55
+      ? `rgba(255, 255, 255, ${Math.min(1, alpha + 0.2).toFixed(3)})`
+      : `rgba(28, 96, 220, ${Math.min(1, alpha).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+</script>
+</body>
+</html>

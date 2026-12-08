@@ -1,0 +1,69 @@
+[package]
+name = "eevee-desktop"
+default-run = "eevee-desktop"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# Already in the tree transitively; taken as a direct dependency so several
+# clip resolves can run concurrently. In series, four clips take four times
+# as long as one, which is the difference between a wall of widgets
+# appearing and one assembling.
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+libc = "0.2"
+eevee-actions = { path = "../../crates/eevee-actions" }
+eevee-anthropic = { path = "../../crates/eevee-anthropic" }
+eevee-agents = { path = "../../crates/eevee-agents" }
+eevee-capabilities = { path = "../../crates/eevee-capabilities" }
+eevee-models = { path = "../../crates/eevee-models" }
+async-trait = "0.1"
+eevee-db = { path = "../../crates/eevee-db" }
+eevee-events = { path = "../../crates/eevee-events" }
+eevee-kernel = { path = "../../crates/eevee-kernel" }
+eevee-intelligence = { path = "../../crates/eevee-intelligence" }
+eevee-runtime = { path = "../../crates/eevee-runtime" }
+eevee-voice = { path = "../../crates/eevee-voice" }
+quick-xml = "0.39"
+rusqlite = { version = "0.32", features = ["bundled"] }
+reqwest = { version = "0.12", features = ["blocking", "json"] }
+url = "2"
+dotenvy = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+security-framework = "3.7"
+tauri = { version = "2", features = ["macos-private-api", "devtools"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-opener = "2"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+tokio = { version = "1", features = ["io-util", "process", "sync", "time"] }
+tungstenite = "0.29"
+uuid = { version = "1", features = ["v4"] }
+zeroize = "1"
+regex = "1"
+walkdir = "2"
+objc2-event-kit = { version = "0.3.2", default-features = false, features = ["std", "EKEventStore", "EKEvent", "EKCalendar", "EKCalendarItem", "EKObject", "EKTypes", "block2"] }
+block2 = "0.6.2"
+objc2-application-services = { version = "0.3.2", default-features = false, features = ["std", "HIServices", "AXError", "AXUIElement", "Accessibility", "libc"] }
+# The one authority on which application is active that does not depend on that
+# application answering an Accessibility message. See ui_control's
+# frontmost_application.
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSRunningApplication", "libc"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFString", "CFCGTypes", "CFNumber", "CFDictionary", "CFArray"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGWindow", "CGEvent", "CGEventSource", "CGEventTypes", "CGRemoteOperation", "CGGeometry", "libc"] }
+objc2-screen-capture-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "libc", "objc2-core-foundation", "objc2-core-graphics", "SCShareableContent", "SCStream", "SCScreenshotManager"] }
+objc2-image-io = { version = "0.3.2", default-features = false, features = ["std", "CGImageDestination", "objc2", "objc2-core-graphics"] }
+tempfile = "3.27.0"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dev-dependencies]
+# Tauri's mock app, so an integration test can call the REAL command rather
+# than a reconstruction of it. Every capability shipped today that "passed its
+# tests" and did not work failed in exactly the gap between those two things.
+tauri = { version = "2", features = ["test", "macos-private-api", "devtools"] }

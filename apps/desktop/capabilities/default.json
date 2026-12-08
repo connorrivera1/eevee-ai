@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Mission Control can invoke approved Runtime commands and receive Runtime projection updates.",
+  "windows": [
+    "main",
+    "drive-hud",
+    "drive-pill"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "opener:allow-open-url"
+  ]
+}
