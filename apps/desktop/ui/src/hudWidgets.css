@@ -1,0 +1,467 @@
+/*
+ * Floating panel wall.
+ *
+ * Same ink as the rest of the HUD: a hairline cool border, a chamfered accent
+ * tab carrying the panel's name and its `//` qualifiers, L-brackets on the
+ * corners, and translucent navy glass you can see the surface through. Nothing
+ * here invents a new visual language — the panels are the existing chrome at a
+ * different scale.
+ *
+ * Two things were taken OUT on 2026-08-06, both measured against
+ * docs/reel-reference:
+ *
+ *  - The near-black plate. `.hud-widget-body` painted an opaque `rgb(var(--m8))`,
+ *    which made every panel a hole cut in the surface. REEL-SPEC §4 gives the
+ *    panel fill as `rgba(16,28,48,0.55)` over a backdrop blur, and cam_A.jpg
+ *    settles it beyond argument: the bookcase behind the TODAY_HEADLINES panel
+ *    is visible THROUGH the panel. A panel floats on the surface; it does not
+ *    delete it. Whatever is underneath — grid, map, camera, feed — must still
+ *    be sensed.
+ *  - The footer caption strip. See the note above `.hud-widget-body`.
+ */
+
+.hud-widget-layer {
+  position: fixed;
+  inset: 0;
+  /* Above every ambient view (the sentinel face is 12, the dock lifts to 14)
+     and below modal chrome, which must always be reachable. */
+  z-index: 20;
+  /* The layer itself is a pass-through: only the panels take the pointer, so
+     the surface underneath stays fully usable with a wall on screen. */
+  pointer-events: none;
+}
+
+.hud-widget {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+
+  /*
+   * The reference's glass, as one number.
+   *
+   * REEL-SPEC §4: `Panel fill | rgba(16,28,48,0.55) with backdrop blur`. It is
+   * a cool NAVY and so it cannot come off the monochrome pole ladder in
+   * styles.css — that ladder is achromatic by construction and every step of
+   * it would render this wall grey again. Declared here, once, so the fill,
+   * the inner wash and the media card all read off the same ground.
+   */
+  --hud-glass-rgb: 16 28 48;
+
+  /* Titanium: the most-repeated structural element in the widget wall, and
+     at white/22% it composited to a flat neutral rgb(63 63 63). The whole
+     mid-tone range in this file was black lightened with white, which is
+     precisely what made the wall read as a generic dark HUD instead of as
+     brushed panels on carbon.
+     Raised 42% → 58% on 2026-08-06: at 42% over an opaque plate the hairline
+     had a black field to sit on. Over glass it has the surface behind it to
+     compete with, and in cam_A.jpg the panel edge stays the crispest line in
+     the frame even where a lit room shows through the panel. */
+  border: 1px solid rgb(var(--ti-rgb) / 58%);
+  border-radius: 2px;
+  background: rgb(var(--hud-glass-rgb) / 55%);
+  box-shadow:
+    /* A dark hairline immediately outside the border, so the edge survives
+       against a bright backdrop — a white studio feed or the camera view
+       would otherwise swallow it. */
+    0 0 0 1px rgb(var(--m10) / 55%),
+    /* REEL-SPEC §4: "a soft outer glow". Cool white rather than azure — the
+       "Structure is WHITE" note over `--grid-ink` in styles.css is explicit
+       that chrome sharing the accent's hue is chrome competing with the orb. */
+    0 0 26px rgb(var(--ti-bright-rgb) / 11%),
+    0 18px 46px rgb(0 0 0 / 55%),
+    /* Was `inset 0 0 34px rgb(var(--m140) / 6%)` — black lightened with white,
+       the exact move the note above condemns. The plate is navy glass now, so
+       the inner wash is the accent, matching `--panel-shadow` in styles.css. */
+    inset 0 0 40px rgb(var(--eve-core-rgb) / 7%);
+  /* 3px → 14px. At 3px the plate was doing the work and the blur was a
+     rounding error; at 55% opacity the blur IS the material. Saturation is
+     nudged up because a 45%-transmissive navy over a colour photo reads as
+     dishwater otherwise. */
+  backdrop-filter: blur(14px) saturate(118%);
+  -webkit-backdrop-filter: blur(14px) saturate(118%);
+  pointer-events: auto;
+  animation: hud-widget-in 420ms var(--ease-hud, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/*
+ * Corner brackets.
+ *
+ * REEL-SPEC §6 lists L-shaped accents at the screen corners, and the panels
+ * carry the same motif at panel scale: in dash_chart.jpg and cam_A.jpg the
+ * hairline thickens into a short bright arm at each corner. It is small and it
+ * is the difference between a machined frame and a `div` with a border.
+ *
+ * Eight gradients on ONE pseudo-element, because a panel has four corners and
+ * an element has two pseudos. Each corner is two hard-stop gradients — an
+ * 11×1 arm and a 1×11 arm — pinned by `background-position`. Cheaper than four
+ * extra DOM nodes per panel on a wall of eight, and it cannot be knocked out
+ * of alignment by the flex layout the way absolutely-positioned spans can.
+ *
+ * `--frame-ink` is the app's own frame chrome (titanium-bright at 62%), so the
+ * brackets are the same ink as the screen-edge ticks and the notch. They sit
+ * above the body on purpose — a HUD frame reads as being in front of what it
+ * frames, so a bracket crosses the corner of a video rather than hiding under
+ * it.
+ */
+.hud-widget::after {
+  --hud-bracket: linear-gradient(var(--frame-ink), var(--frame-ink));
+
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background-image:
+    var(--hud-bracket), var(--hud-bracket),
+    var(--hud-bracket), var(--hud-bracket),
+    var(--hud-bracket), var(--hud-bracket),
+    var(--hud-bracket), var(--hud-bracket);
+  background-position:
+    left top, left top,
+    right top, right top,
+    left bottom, left bottom,
+    right bottom, right bottom;
+  background-repeat: no-repeat;
+  background-size:
+    11px 1px, 1px 11px,
+    11px 1px, 1px 11px,
+    11px 1px, 1px 11px,
+    11px 1px, 1px 11px;
+  pointer-events: none;
+}
+
+/* Entrance moves transform, never opacity: an offscreen WKWebView freezes CSS
+   animations at time zero, and an opacity-based entrance would capture as an
+   invisible panel. */
+@keyframes hud-widget-in {
+  from {
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/*
+ * A panel about a place grows out of that place.
+ *
+ * The owner's ask, verbatim: videos should literally pop up from the location
+ * Eevee is talking about. `--hud-widget-dx/dy` are the distance from this
+ * slot's centre to the projected map point, handed over when the wall opens;
+ * from there it is one composited transform, so a wall of eight launching at
+ * once costs the GPU a matrix each and nothing on the main thread.
+ *
+ * Still transform-only, for the same WKWebView reason as above.
+ */
+.hud-widget.from-map {
+  transform-origin: 50% 50%;
+  will-change: transform;
+  animation-name: hud-widget-from-map;
+  animation-duration: 520ms;
+}
+
+@keyframes hud-widget-from-map {
+  from {
+    transform:
+      translate(var(--hud-widget-dx, 0), var(--hud-widget-dy, 0))
+      scale(0.04);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/*
+ * The chamfered tab. This is the reference's single most distinctive piece of
+ * panel chrome and the build did not have it: every widget in the reels wears a
+ * small solid-accent parallelogram at its top-left, angled off on the right,
+ * with DARK text knocked out of it — see docs/reel-reference/frames/
+ * dash_chart.jpg ("COMMODITIES // 1M") and the widget poster frame.
+ *
+ * What was here instead was a full-bleed header bar with a 3px scarlet nose on
+ * its leading edge. That bar is why the wall read as a generic dark dashboard:
+ * a full-width header is a web convention, and the reference has none of them.
+ * The tab is not a decorative variant of the bar — it is a different object.
+ * It sizes to its label, it sits ON the panel edge rather than spanning it, and
+ * it inverts (dark on accent) rather than tinting (light on dark).
+ *
+ * The nose is gone with the bar. It was carrying the livery's red into the
+ * wall, but the reference puts no red on panel chrome at all — the only
+ * saturated red on that screen is the [stop] control.
+ */
+.hud-widget-head {
+  /* The COVERAGE panels (articles, notes, charts) follow cam_A.jpg: the
+     header is the dash's own violet wire label over a hairline — text on
+     the panel, not a filled tab. The filled accent tab survives on the
+     interactive utility widgets (`.reel-widget-tab`, chat + Spotify), which
+     is where widget_pair.jpg actually shows it; cam_A is the only frame
+     with an article panel and its head is plainly unfilled. */
+  z-index: 2;
+  display: flex;
+  align-self: stretch;
+  flex: 0 0 auto;
+  /* The reserved right-hand strip is the close control's. */
+  max-width: calc(100% - 6px);
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 24px 5px 9px;
+  border-bottom: 1px solid rgb(var(--wire-rgb) / 32%);
+  color: rgb(var(--wire-rgb) / 94%);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.hud-widget-title {
+  overflow: hidden;
+  /* `1 1` → `0 1`: the tab is capped now, and a tab that grew to its cap on
+     every panel would be a header bar again by another name. It sizes to the
+     label and shrinks only when the label will not fit. */
+  flex: 0 1 auto;
+  min-width: 4ch;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Knocked out of the accent with the rest of the tab, not tinted over it. The
+   reference writes the qualifier the same way — `COMMODITIES // 1M`, one tab,
+   two weights of the same ink. It stacks them, too: `TODAY_HEADLINES // WORLD
+   // BRIEF` in dash_headlines.jpg is three segments, which is why the panel's
+   subtitle now arrives here as a second qualifier instead of on a footer.
+   Shrinkable (`0 1`, not `0 0`) because a qualifier can be long — a clip's
+   `On: <headline>` is a whole sentence — and the flex algorithm takes it out of
+   the longest segment first, which is the right one to truncate. */
+.hud-widget-source {
+  overflow: hidden;
+  flex: 0 1 auto;
+  min-width: 4ch;
+  /* The qualifier dims within the label's own violet, the dash grammar
+     (`// WORLD` sits quieter than `TODAY_HEADLINES` in cam_A.jpg). */
+  color: rgb(var(--wire-rgb) / 62%);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Out of the tab and onto the panel's own top-right corner. It used to be the
+   last flex child of a full-width header; now that the header is a tab that
+   sizes to its label, leaving the close inside would stretch the tab across the
+   panel and undo the shape.
+   It shares that corner with an 11px L-bracket now, which is why the bracket
+   arms are short: they trace the corner, the control sits inboard of them, and
+   the tab's `max-width` keeps the accent out of the same 28px. */
+.hud-widget-close {
+  position: absolute;
+  /* Above the tab (2) and the bracket layer (1); it is the one thing here that
+     takes a click. */
+  z-index: 3;
+  top: 2px;
+  right: 4px;
+  flex: 0 0 auto;
+  padding: 0 2px;
+  border: 0;
+  margin: 0;
+  background: transparent;
+  color: rgb(var(--m255) / 55%);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.hud-widget-close:hover,
+.hud-widget-close:focus-visible {
+  color: rgb(var(--m255) / 95%);
+  outline: none;
+}
+
+/*
+ * The body is now UNPAINTED, and the panel's own glass shows through it.
+ *
+ * It used to be `background: rgb(var(--m8))` — opaque near-black, which is why
+ * every panel read as a hole punched in the surface no matter how translucent
+ * the frame around it was. cam_A.jpg is the proof of the other behaviour: the
+ * room behind the headlines panel is visible through the panel's field, and the
+ * error text sits on that. Text kinds (article, note) therefore sit directly on
+ * the glass. Media kinds do not — see `.hud-widget-card`.
+ *
+ * There is deliberately NO footer rule below any more. The build carried a
+ * `.hud-widget-chyron` strip across the panel floor repeating the source (the
+ * fixture wall showed "Fixture Wire" in the tab AND again along the bottom).
+ * No reference frame has one: dash_chart.jpg and dash_headlines.jpg both run
+ * the panel glass clear to the bottom edge below the last row of content. The
+ * source belongs in the tab, which now also carries the subtitle as a second
+ * `//` qualifier — the comment over the clip widget in App.tsx ("The headline
+ * moves to the subtitle, prefixed, so the panel says what it is playing AND
+ * why it is on screen") records why that string exists, so it is moved rather
+ * than dropped.
+ */
+.hud-widget-body {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: transparent;
+}
+
+/*
+ * The inset card — the nesting the reference uses for anything with its own
+ * picture in it.
+ *
+ * dash_chart.jpg, at 4×: the chart is not flush with the panel. It sits inset
+ * by a few pixels inside the panel's glass, on its own NEAR-BLACK fill, behind
+ * its own bright hairline, with a soft glow around that hairline. The gap of
+ * glass between the two borders is the whole effect — the panel reads as a
+ * frame holding a screen, rather than as a screen with a border. REEL-SPEC §5.2
+ * writes it out: "Inset card, near-black, 1px cyan border, soft glow."
+ *
+ * Media (video, still, map) gets this treatment and text does not, for the
+ * reason the reference does it: a picture needs an opaque ground of its own or
+ * the glass behind it fights it, whereas transcript text on bare glass is
+ * exactly what dash_chart.jpg shows under the chart card.
+ *
+ * The border itself is near-white rather than cyan — the camera bloom in the
+ * frame reads cyan, but the "Structure is WHITE" rule in styles.css holds that
+ * only the orb's light is coloured. The cyan lives in the glow, which is where
+ * the frame's colour is coming from in the photograph anyway.
+ */
+.hud-widget-card {
+  position: absolute;
+  inset: 5px;
+  overflow: hidden;
+  border: 1px solid rgb(var(--ti-bright-rgb) / 62%);
+  background: rgb(var(--m8));
+  box-shadow:
+    0 0 14px rgb(var(--eve-core-rgb) / 20%),
+    inset 0 0 18px rgb(0 0 0 / 55%);
+}
+
+.hud-widget-video,
+.hud-widget-image,
+.hud-widget-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hud-widget-image {
+  /* Cover, like the footage: a newsroom's artwork arrives in every aspect
+     ratio there is, and a letterboxed still in a HUD panel reads as a
+     loading state rather than a picture. */
+  object-fit: cover;
+  filter: contrast(1.03) saturate(1.02) brightness(0.94);
+}
+
+/* The one thing that distinguishes a rolling channel from a clip. Live is a
+   claim about *now*, so it is the only element on the chrome allowed to
+   pulse — everything else in this HUD holds still on purpose. */
+.hud-widget-live {
+  flex: 0 0 auto;
+  padding: 1px 4px;
+  border-radius: 2px;
+  /* Full saturation, and sourced from the accent rather than from the FAULT
+     semantic — LIVE is not a failure, and at 88% the scarlet composited down
+     to about rgb(210 25 33), a duller red. On this livery the scarlet is at
+     full strength wherever it appears or it does not appear. */
+  background: rgb(var(--eve-core-rgb));
+  color: rgb(var(--m8));
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+/* Inside the tab the chip and its ground are now the same accent, which would
+   render LIVE invisible. On the tab it inverts: the panel's own dark as the
+   chip, the accent as the ink. Same two colours, swapped — so it still reads as
+   the loudest thing in the header without introducing a third. */
+.hud-widget-head .hud-widget-live {
+  background: rgb(var(--wire-rgb) / 18%);
+  color: rgb(var(--wire-rgb));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hud-widget-live {
+    animation: hud-widget-live-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes hud-widget-live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.hud-widget-video {
+  object-fit: cover;
+  /* Footage stays in full colour: the design is the chrome, not the film. */
+  filter: contrast(1.03) saturate(1.04) brightness(0.96);
+}
+
+.hud-widget-article,
+.hud-widget-note {
+  overflow-y: auto;
+  height: 100%;
+  padding: 9px 10px;
+  color: rgb(var(--m255) / 82%);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.hud-widget-article-body,
+.hud-widget-note p {
+  margin: 0 0 8px;
+}
+
+/* 55% → 76%. That 55 was calibrated against an opaque near-black plate; on
+   glass the ground is whatever is behind the panel and a dim grey stops being
+   legible. The reference agrees on the substance as well as the contrast — in
+   cam_A.jpg the note-equivalent ("Failed to fetch Brave headlines: HTTP Error
+   402: Payment Required") is rendered at full brightness, as content. An error
+   the owner cannot read is an error that was swallowed. */
+.hud-widget-note {
+  color: rgb(var(--m255) / 76%);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.hud-widget-clear {
+  position: absolute;
+  /* Not top-centre: every surface draws the notch bracket there. */
+  top: 1.4%;
+  right: 3.5%;
+  padding: 3px 9px;
+  border: 1px solid rgb(var(--m255) / 20%);
+  border-radius: 2px;
+  background: rgb(var(--m14) / 88%);
+  color: rgb(var(--m255) / 72%);
+  cursor: pointer;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  pointer-events: auto;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.hud-widget-clear:hover,
+.hud-widget-clear:focus-visible {
+  border-color: rgb(var(--m255) / 42%);
+  color: rgb(var(--m255) / 95%);
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* `.from-map` is listed explicitly: it outweighs the bare class, so a
+     single-class reset here would leave the spatial entrance — the most
+     motion of the two — running. */
+  .hud-widget,
+  .hud-widget.from-map {
+    animation: none;
+  }
+}

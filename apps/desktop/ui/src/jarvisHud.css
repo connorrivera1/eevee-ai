@@ -1,0 +1,1890 @@
+/*
+ * Eevee ambient HUD — the news cockpit, rebuilt against the
+ * owner-supplied reel frame 7 (exact-recreation direction, 2026-07-27).
+ *
+ * Composition: a 20px market tape full-bleed at the top; below it a fine
+ * grid canvas carrying two columns — left the broadcast pane with the
+ * headlines list under it, right the commodities chart card over the console
+ * (conversation log + the shell's command field) — and the ring
+ * docked bottom-right. Panels are hairlines on the canvas, not cards: the
+ * reel draws no panel heads, no registration ticks, no chyron of its own —
+ * the feed's graphics carry the broadcast furniture.
+ *
+ * Absence rule (HUD-STATE.md H-D2) still governs: the chrome renders at
+ * full fidelity when every data slot is empty, and each section states its
+ * own absence in its body copy.
+ */
+
+.jarvis-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-text);
+  pointer-events: none;
+}
+
+/* ══════════════════════════════════ fine grid canvas under the panels */
+
+.hud-gridlines {
+  position: absolute;
+  inset: 20px 0 0;
+  /* The ground mesh — see --grid-mesh in styles.css. Not --lattice: a
+     square tile at 56x100 breaks into bands. */
+  background-image: var(--grid-mesh);
+  mask-image: radial-gradient(
+    ellipse 130% 120% at 50% 46%,
+    #000 76%,
+    transparent 112%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 130% 120% at 50% 46%,
+    #000 76%,
+    transparent 112%
+  );
+}
+
+/* ══════════════════════════════════ market tape (top 20px, full bleed) */
+
+.hud-tape {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  height: 20px;
+  overflow: hidden;
+  background:
+    linear-gradient(rgb(var(--m255) / 9%), transparent),
+    rgb(var(--m14) / 92%);
+  border-bottom: 1px solid rgb(var(--m255) / 30%);
+  box-shadow: 0 1px 14px rgb(var(--m255) / 18%);
+}
+
+.hud-tape-track {
+  display: flex;
+  width: max-content;
+  animation: hud-run 46s linear infinite;
+}
+
+.hud-tape-run {
+  display: flex;
+  gap: 26px;
+  align-items: center;
+  padding-right: 26px;
+  padding-left: 20px;
+}
+
+.hud-tape-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: rgb(var(--m255) / 72%);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  /* Courier is already wide; the reel's tape tracking is modest. */
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hud-tape-price {
+  color: rgb(var(--m255) / 85%);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-tape-change {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Direction is meaning — the one place green and red belong. */
+.hud-tape-item.dir-up .hud-tape-change {
+  color: var(--up);
+}
+
+.hud-tape-item.dir-down .hud-tape-change {
+  color: var(--dn);
+}
+
+.hud-tape-item.dir-flat .hud-tape-change {
+  color: rgb(var(--m255) / 52%);
+}
+
+/* `.hud-tape-attribution` used to sit in this group. The tape no longer
+   carries a provider name — see MarketPanelView in jarvisHudModel.ts. */
+.hud-tape-notice,
+.hud-tape-empty {
+  color: rgb(var(--m255) / 46%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hud-tape-empty {
+  padding-left: 20px;
+}
+
+@keyframes hud-run {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════ body grid */
+
+.hud-stage {
+  position: absolute;
+  top: 20px;
+  right: 0;
+  /*
+   * Stops above the dock rather than running underneath it.
+   *
+   * It was `bottom: 0`, which was harmless while the screen was a wide strip
+   * in the upper half of the left column — nothing reached down here. Giving
+   * the screen the full column put video behind the tab icons, and since the
+   * icons are dark ink for the paper livery and the video letterboxes to
+   * black, they went invisible against it: "I can't see the icons to switch
+   * tabs in the UI anymore because the media is kind of blocking it."
+   *
+   * Ending the stage above them is the fix rather than a plate behind them —
+   * the icons keep sitting on the canvas they were drawn for, and nothing has
+   * to be legible against arbitrary video. The dock occupies 40–70px; 76
+   * clears it with a hairline of air.
+   */
+  bottom: 76px;
+  left: 0;
+  display: grid;
+  /* 2:1, up from the reel's 1.76:1. That ratio was set when the right column
+     held a chart card and a transcript, both of which want width; it now holds
+     a headline list, which does not. The width goes to the screen, where it
+     turns directly into picture: `contain` makes the video exactly as wide as
+     its pane, so every pixel moved left is a bigger broadcast. */
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 13px;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+
+/* `.hud-column-left` stood here: a two-row grid stacking the screen over the
+   headlines. Both of its children now own a whole column of the stage, so the
+   wrapper had nothing left to arrange. */
+
+/* The headlines, floor to ceiling, and a hairline under them.
+ *
+ * This column has now been four shapes and the shape has always been the
+ * argument. It was a grid of card-over-console that clipped the log — the
+ * owner, 2026-08-05: "I said get rid of this card at the top and let me
+ * scroll." Then one thing floor to ceiling. Then card-plus-console as flex,
+ * so the card could not grow into the conversation. As of 2026-08-07 both the
+ * card and the console are gone from this view entirely and the column is the
+ * headlines: `flex: 1 1 auto` with `min-height: 0`, which is what lets the
+ * list scroll INSIDE the column instead of growing past it. */
+.hud-column-right {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* Stops above the orb.
+   *
+   * She sits bottom-right of the shell — measured on his viewport at
+   * x 1318–1492, y 747–921 — and this column runs to x 1498. The old
+   * four-row headline panel lived at the foot of the LEFT column and never
+   * met her; moving the headlines over here put the last two cards under her
+   * glow, where the text is simply unreadable. The cards give up the space
+   * rather than the orb: it is hers, and a card that has to be read around a
+   * light is not a card. */
+  padding-bottom: 122px;
+  overflow: hidden;
+}
+
+/* ═════════════════════════════════════════════════════ section labels */
+
+.hud-section-label {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px 6px;
+  /* The reel's section labels are the map-road violet-blue, not white:
+     `TODAY_HEADLINES // WORLD // BRAVE` and `COMMODITIES // 1M` both sample
+     near rgb(126 134 224) (dash_headlines.jpg, dash_chart.jpg). */
+  color: rgb(var(--wire-rgb) / 94%);
+  text-shadow: 0 0 8px rgb(var(--wire-rgb) / 32%);
+  /* These read "TOP_HEADLINES // WORLD" — the
+     separators and the odd numeral fall through to Exo, which is fine here
+     because the WORDS are what carry the label and they are all caps. */
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hud-section-label::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  /* One quiet hairline, the reel's own underline (dash_headlines.jpg shows a
+     plain thin rule under the label, no cap block, no gradient). */
+  background: rgb(var(--wire-rgb) / 36%);
+  content: "";
+}
+
+/* The right-hand half of the label is counts and sources — numerals, mixed
+   case — so it stays on the readout face. Only the left half is Wakandan. */
+.hud-section-meta {
+  overflow: hidden;
+  color: rgb(var(--eve-ink-rgb) / 42%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  text-overflow: ellipsis;
+}
+
+.hud-empty {
+  padding: 10px 2px;
+  color: rgb(var(--m255) / 72%);
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  line-height: 1.7;
+  text-transform: uppercase;
+}
+
+/* ═══════════════════════════════════════════════════════════ video pane */
+
+.hud-cast {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    72% 104% at 36% 46%,
+    rgb(var(--m30)) 0%,
+    rgb(var(--m19)) 38%,
+    rgb(var(--m11)) 68%,
+    rgb(var(--m5)) 100%
+  );
+  /* Titanium, and no outer halo. This is the largest structural edge in the
+     cockpit; at white/34% it was a flat neutral grey wrapped in a 34px white
+     bloom — a generic hairline plus exactly the neon the livery forbids. */
+  border: 1px solid rgb(var(--ti-rgb) / 72%);
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 60%),
+    inset 0 0 60px rgb(0 0 0 / 45%);
+}
+
+/* `contain`, not `cover` — the whole broadcast frame or none of it.
+ *
+ * `cover` was right while this pane was a wide strip: a 16:9 source in a 1.5:1
+ * box loses a sliver off the sides and gains a full bleed. The pane is now the
+ * full height of the column (the owner asked for "a bigger viewing screen"),
+ * which makes it roughly SQUARE — and `cover` on 1280x720 into 936x899 scales
+ * to the height and shows 58% of the width. Measured on his layout: 41% of
+ * every frame cropped away, taking both ends of the lower-third with it, so
+ * "SAUDI ARABIA, PAKISTAN AND TURKEY SIGN DEFENSE AGREEMENT" arrived with the
+ * ends cut off. A news channel's graphics ARE the news; a bigger picture that
+ * throws away the caption is not a bigger picture.
+ *
+ * The bars fall on the starfield set behind, which is drawn for exactly this
+ * and is why the pane is never an empty black box while a stream resolves. */
+.hud-media-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* Footage stays in full colour: the design is the chrome, not the film. */
+  filter: contrast(1.03) saturate(1.04) brightness(0.96);
+  animation: hud-media-in 620ms var(--ease-hud) both;
+}
+
+@keyframes hud-media-in {
+  from {
+    transform: scale(1.015);
+  }
+}
+
+/* ── the resting stage: the cell field ────────────────────────────────── */
+/*
+ * A slow field of grid cells that wake and fade on their own timers, cut from
+ * the same --lattice as every other surface.
+ *
+ * Was a starfield, then (Wakandan pass) a ceiling of hexagonal cells. Square
+ * now, with the rest of the geometry, and lit in near-white rather than in the
+ * accent: at red, big saturated cells read as a lava lamp behind the video
+ * pane instead of as a lit ceiling behind it. The accent is spent on the orb.
+ *
+ * The markup is not ours to change, so the four nodes JarvisHud.tsx renders
+ * are RE-CAST, not removed. What each draws now:
+ *   .hud-starfield    the pool of field light + the layer holding the cells
+ *   .hud-star         one cell of light (110 spans; one in nine lights)
+ *   .hud-beam         the drawn grid
+ *   .hud-planet-glow  the keystone's halo
+ *   .hud-planet       the keystone itself
+ *
+ * Paint order is DOM order and stays that way — no z-index on any of these.
+ * They are the SET, and `.hud-media-video` (no z-index, later sibling) has to
+ * paint over the whole set when a stream resolves; a positive z-index here
+ * would put the ceiling on top of the footage. The grid landing above the lit
+ * cells is what the node order already gives us.
+ */
+
+.hud-starfield {
+  position: absolute;
+  inset: 0;
+  /* The pool the field rests in. This was a 620px circle under a blur(18px)
+     filter: a full-frame filter pass on every repaint of the pane, buying a
+     falloff a gradient gives for free. */
+  background: radial-gradient(
+    62% 66% at 36% 46%,
+    rgb(var(--m255) / 2.5%),
+    rgb(var(--eve-deep-rgb) / 7%) 44%,
+    transparent 76%
+  );
+}
+
+/*
+ * The component sizes each span 0.5–2.1px and hands it a random opacity and
+ * animation-delay — that was the star. The span is now only an ANCHOR POINT:
+ * the light is drawn by its ::before at a fixed cell size, so the inline
+ * width/height cannot shrink a cell back to a speck. (The wake animation
+ * outranks the inline opacity: animations beat the style attribute in the
+ * cascade. The old hud-flicker relied on the same thing.)
+ *
+ * The inline delay is still doing real work and it is worth knowing why the
+ * field ripples rather than twinkles: the component derives the delay from
+ * the same random number as `left`, so delay is proportional to x and the
+ * wake crosses the pane left to right. The three periods below let that wave
+ * decohere into independent cells after a minute or so — which is the reading
+ * we want. A ceiling, not a marquee.
+ */
+.hud-star {
+  position: absolute;
+}
+
+/* One span in nine carries a cell. All 110 at this size would cover the pane
+   several times over and the field would read as a flat wash. */
+.hud-star:nth-child(9n + 1) {
+  animation: hud-cell-wake 11s ease-in-out infinite;
+}
+
+/* Both of these are subsets of 9n+1 (10 and 19 are each 1 mod 9), so they
+   only ever retime a span that already carries a cell. */
+.hud-star:nth-child(27n + 10) {
+  animation-duration: 14s;
+}
+
+.hud-star:nth-child(27n + 19) {
+  animation-duration: 18s;
+}
+
+.hud-star:nth-child(9n + 1)::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 104px;
+  /* One major module of the lattice, which is a 104px square. A cell of light
+     is the grid's own cell at the grid's own scale. */
+  height: 104px;
+  /* The plateau matters and was tuned against a render, so it is worth
+     recording rather than re-deriving: a fast falloff (transparent by 78%)
+     never reaches the clip and the cell reads as a round blob behind a hex
+     grid. Carrying real alpha out to ~70% lets the clip bite, so what lights
+     is a CELL. Past ~90% the hexagon gets a hard rim, which is where the
+     compromise below starts to show. */
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgb(var(--m255) / 4.5%),
+    rgb(var(--m255) / 2.5%) 46%,
+    rgb(var(--eve-core-rgb) / 3%) 70%,
+    transparent 88%
+  );
+  /* No stroked edge on a cell, deliberately, for two reasons. A clip would
+     shear a border off the element (see .cut-panel in styles.css), and an
+     unstroked cell also carries the one honest compromise here: the spans sit
+     at random percentages, so a lit cell is at an arbitrary PHASE against the
+     drawn grid. Light with a soft rim reads as a panel lit at its own depth;
+     a hard outline would read as a cell in the wrong place. Aligning them
+     would take positions we cannot set from CSS — they are inline styles on
+     markup this file does not own. */
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+@keyframes hud-cell-wake {
+  0%,
+  62%,
+  100% {
+    opacity: 0;
+  }
+
+  14%,
+  34% {
+    opacity: 1;
+  }
+}
+
+/* Used by .hud-breaking-tag. It was also the orb halo's twinkle until the
+   ring took its debris in-house (EeveeRing, MOTES). */
+@keyframes hud-flicker {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+
+  50% {
+    opacity: 0.95;
+  }
+}
+
+/* The drawn ceiling. Over the lit cells, so the light reads as coming THROUGH
+   the grid rather than lying on top of it. */
+.hud-beam {
+  position: absolute;
+  inset: 0;
+  background-image: var(--lattice);
+  /* ~120px modules: the broadcast pane is the one surface large enough to run
+     the lattice up from its native 104. Square, so it scales on both axes
+     together and keeps matching the lit cells. */
+  background-size: 120px 120px;
+  mask-image: radial-gradient(
+    ellipse 92% 100% at 38% 46%,
+    #000 42%,
+    transparent 100%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 92% 100% at 38% 46%,
+    #000 42%,
+    transparent 100%
+  );
+}
+
+/* The keystone's halo: a soft bloom under the one cell that anchors the
+   composition. The old planet-glow node keeps its name and its job. */
+.hud-planet-glow {
+  position: absolute;
+  top: 47%;
+  left: 33%;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(var(--m255) / 5%) 0%,
+    rgb(var(--eve-core-rgb) / 5%) 38%,
+    transparent 68%
+  );
+  transform: translate(-50%, -50%);
+}
+
+/* The keystone. One cell at twice the field's scale on a much slower timer,
+   so the ceiling has a centre of gravity instead of reading as even noise.
+   It sits where the planet sat, which is where the composition already
+   wanted the weight. */
+.hud-planet {
+  position: absolute;
+  top: 47%;
+  left: 33%;
+  width: 216px;
+  /* The same square as the cells and the grid, at twice their module. */
+  height: 216px;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgb(var(--m255) / 6%),
+    rgb(var(--eve-core-rgb) / 6%) 46%,
+    transparent 74%
+  );
+  /* The resting value matters: prefers-reduced-motion kills the animation
+     below, and a keystone stranded at full strength would be the brightest
+     thing on a still pane. */
+  opacity: 0.6;
+  transform: translate(-50%, -50%);
+  animation: hud-keystone 26s ease-in-out infinite;
+}
+
+@keyframes hud-keystone {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Nothing on the pane yet: the stage says so where the film would be. */
+.hud-standby {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  padding: 0 24px;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+.hud-standby-title {
+  color: rgb(var(--m255) / 88%);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-shadow: 0 0 18px rgb(var(--eve-core-rgb) / 45%);
+  text-transform: uppercase;
+}
+
+.hud-standby-detail {
+  color: rgb(var(--m255) / 52%);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ═══════════════════════════════════════════════════ headlines list */
+
+/* ═════════════════════════════════════════════════════════ story reader */
+
+/* The opened card, taking the column it was already in. Same box as the
+   headline list so the swap reads as the card growing rather than as a
+   different panel arriving. */
+.hud-reader {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  animation: hud-reader-open 260ms var(--ease-hud) both;
+}
+
+@keyframes hud-reader-open {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.hud-reader-close {
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  color: rgb(var(--m255) / 62%);
+  background: none;
+  font: inherit;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.hud-reader-close:hover,
+.hud-reader-close:focus-visible {
+  color: rgb(var(--eve-mid-rgb));
+}
+
+.hud-reader-scroll {
+  /* So the article can actually be scrolled — a wheel event over a
+     `pointer-events: none` subtree goes to whatever is underneath. */
+  pointer-events: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 4px 12px 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* His picture, expanded. The card showed it at 172px in a fixed slot; here it
+   is the full width of the column at 16:9, because "the image should still be
+   there, just expanded". */
+.hud-reader-shot {
+  margin: 0 0 12px;
+  overflow: hidden;
+  border: 1px solid rgb(var(--ti-dim-rgb) / 52%);
+  background:
+    linear-gradient(148deg, rgb(var(--eve-mid-rgb) / 13%), rgb(var(--m30) / 62%));
+}
+
+.hud-reader-shot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  filter: saturate(0.94) contrast(1.03);
+}
+
+.hud-reader-byline {
+  color: rgb(var(--m255) / 58%);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hud-reader-title {
+  margin: 5px 0 10px;
+  color: rgb(var(--m255) / 96%);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.34;
+}
+
+.hud-reader-body {
+  color: rgb(var(--m255) / 82%);
+  /* Exo 2 for prose. Courier is right for a scannable list of headlines and
+     wrong for a paragraph — the same reasoning that gave Eevee's side of the
+     chat transcript its own face. */
+  font-family: "Exo 2", var(--font-display);
+  font-size: 13px;
+  line-height: 1.62;
+}
+
+.hud-reader-body.is-absent {
+  color: rgb(var(--m255) / 52%);
+  font-style: italic;
+}
+
+.hud-reader-actions {
+  flex: none;
+  padding-top: 9px;
+  border-top: 1px solid rgb(var(--ti-dim-rgb) / 52%);
+}
+
+.hud-reader-actions button {
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  color: rgb(var(--eve-mid-rgb));
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.hud-reader-actions button:hover,
+.hud-reader-actions button:focus-visible {
+  text-decoration: underline;
+}
+
+/* The card he has open, marked in the list behind it. */
+.hud-headline-row.is-open {
+  border-color: rgb(var(--eve-mid-rgb) / 70%);
+  background: rgb(var(--eve-mid-rgb) / 9%);
+}
+
+.hud-headlines {
+  /* `flex: 1 1 auto` with `min-height: 0` — the pair that makes a flex child
+     shrink below its content so the list inside it can scroll rather than
+     push the column past the bottom of the screen. */
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Five even rows, no scroll.
+ *
+ * This was a scrolling list of fourteen. The owner read that back as "a whole
+ * slew of words tossed around on the side" and asked for five cards with
+ * pictures, "all evenly spaced, all looking nice and neat" — so the height is
+ * divided rather than filled: `grid-template-rows: repeat(5, 1fr)` gives every
+ * card exactly the same slot whatever is in it, which is the property a flex
+ * list could not hold once the rows stopped being one line each. */
+.hud-headline-rows {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 2px 0 0;
+  min-height: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+/* The `<li>` is the frame; `.hud-headline-card` inside it is the layout.
+ *
+ * They were the same element, and could not stay that way: a linked card puts
+ * a `<button>` between them, and with the grid on the `<li>` that button
+ * became its FIRST COLUMN — 172px wide, the slot meant for the picture — so
+ * the button's own text column resolved to zero and every clickable headline
+ * rendered its byline and no headline. Measured before the split:
+ * `titleW: 0` on exactly the three linked rows.
+ *
+ * So the row owns the box and one child always owns the columns, whether that
+ * child is a button or a plain div. A linked and an unlinked card are then
+ * the same card by construction rather than by two rules kept in step. */
+.hud-headline-row {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  /* A card, not a list item: a hairline box around each so the picture has an
+     edge to sit against and the five read as a stack of five things. */
+  border: 1px solid rgb(var(--ti-dim-rgb) / 52%);
+  background: rgb(var(--m6) / 52%);
+  transition: border-color 160ms var(--ease-out), background 160ms var(--ease-out);
+}
+
+.hud-headline-card {
+  display: grid;
+  /* Wide enough to read as a photograph rather than a swatch. Wire art is
+     landscape (16:9 or 3:2); at 104px against a 150px-tall card it was being
+     cropped to a portrait sliver of whatever was in the middle of the frame. */
+  grid-template-columns: 172px minmax(0, 1fr);
+  gap: 13px;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* The whole card is the target — the picture, the headline and the byline,
+   not a "read more" link he has to aim at.
+ *
+ * `pointer-events: auto` is LOAD-BEARING, not tidiness. `.jarvis-hud` is
+ * `pointer-events: none` — the news view began life as a display wall with
+ * nothing on it to click, so clicks are meant to fall through it to the shell
+ * — and that inherits all the way down here. Without this line the button
+ * renders perfectly, hovers nothing, and swallows nothing: a real click
+ * hit-tests straight past it to `MAIN.eevee-shell`. Every interactive thing on
+ * this surface has to opt back in; `.hud-tag-button` is the precedent.
+ *
+ * This is also why it survived my own verification. Driving the click with
+ * `element.click()` in the console fires the handler DIRECTLY and skips hit
+ * testing entirely, so the reader opened and everything looked right. The test
+ * that would have caught it is `document.elementFromPoint(x, y)` over the
+ * card, which is what finally did. */
+.hud-headline-open {
+  pointer-events: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Lit on hover and on keyboard focus, in her own blue: the card is a control
+   now and has to say so before it is clicked. Focus is not a hover clone —
+   it carries the ring as well, because a keyboard user gets no cursor to
+   tell them where they are. */
+.hud-headline-row.is-linked:hover,
+.hud-headline-row:focus-within {
+  border-color: rgb(var(--eve-mid-rgb) / 62%);
+  background: rgb(var(--eve-mid-rgb) / 7%);
+}
+
+.hud-headline-open:focus-visible {
+  outline: 2px solid rgb(var(--eve-mid-rgb) / 70%);
+  outline-offset: -3px;
+}
+
+.hud-headline-row.is-linked:hover .hud-headline-title {
+  color: rgb(var(--eve-mid-rgb));
+}
+
+/* The picture. Fixed width, full card height, cropped to fill — a news
+   thumbnail is a crop by nature and letterboxing five of them would put grey
+   bars down the column. */
+.hud-headline-shot {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  /* The plate a story with no artwork keeps. Deliberately not a placeholder
+     graphic or a logo: an empty tinted panel says "no picture filed" without
+     inventing one, and it holds the row's shape either way. */
+  background:
+    linear-gradient(148deg, rgb(var(--eve-mid-rgb) / 13%), rgb(var(--m30) / 62%));
+}
+
+.hud-headline-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The same grade the broadcast pane gives its footage, so a wire photo and
+     the live stream look like they belong to one channel. */
+  filter: saturate(0.94) contrast(1.03);
+}
+
+.hud-headline-body {
+  min-width: 0;
+  padding: 8px 10px 8px 0;
+}
+
+/* The rank moved inside the body when the picture took the left column, so
+   it sits over the headline as a slug rather than beside it. */
+.hud-headline-rank {
+  display: block;
+  margin-bottom: 3px;
+  color: rgb(var(--m255) / 58%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em;
+}
+
+.hud-headline-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  /* Two lines, not one. The single-line clamp was right when this panel was a
+     quarter of the left column and every extra line cost a whole headline;
+     with the column to itself the clamp was just cutting sentences in half —
+     "…requiring Ten Commandments in…" tells him less than nothing. Still
+     clamped, because a five-line headline would make the list unscannable. */
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: rgb(var(--m255) / 90%);
+  font-size: 12.5px;
+  /* Courier New bold: the reel's headline rows are set heavy against dim
+     ranks and sublines (t_heads_big). */
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+
+.hud-headline-source {
+  margin-top: 3px;
+  color: rgb(var(--m255) / 62%);
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* The story being explained reads brighter, never a new hue. Both glows are
+   halved from the first pass (blur and alpha): at 16px/45% the active row was
+   a bloom the eye read before it read the words, and the row is already
+   distinguished by being the brightest text in the list. */
+.hud-headline-row.is-active .hud-headline-title {
+  color: rgb(var(--m255) / 98%);
+  text-shadow: 0 0 8px rgb(var(--eve-core-rgb) / 24%);
+}
+
+/* The reel has NO chip on the rank (dash_headlines.jpg: every rank is a bare
+   dim numeral; the active story is carried by the headline's brightness
+   alone). The filled block was livery-era and is retired. */
+.hud-headline-row.is-active .hud-headline-rank {
+  color: rgb(var(--m255) / 92%);
+}
+
+/* Headlines land one after another when the panel raises — a wire feed
+   delivering, not a table appearing. Transient entrance, `backwards` fill. */
+.hud-headline-row {
+  -webkit-mask-image: var(--nano-cell);
+  mask-image: var(--nano-cell);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: var(--nano-tile);
+  mask-size: var(--nano-tile);
+  /* The cell is three intersecting band families — see --nano-cell. They must
+     be composited as an intersection; the default add would union them back
+     into near-full coverage and there would be no cell. */
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+    --nano-r: 100%;
+  animation: headline-land 520ms ease-out backwards;
+}
+
+.hud-headline-row:nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.hud-headline-row:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.hud-headline-row:nth-child(3) {
+  animation-delay: 260ms;
+}
+
+.hud-headline-row:nth-child(4) {
+  animation-delay: 360ms;
+}
+
+.hud-headline-row:nth-child(n + 5) {
+  animation-delay: 460ms;
+}
+
+@keyframes headline-land {
+  from {
+    opacity: 0;
+    --nano-r: 6%;
+    transform: translateX(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ════════════════════════════════════════════════════════ chart panel */
+
+/*
+ * The commodities card — reference `dash_chart.jpg`, sized off `dash_A.jpg`.
+ * See ChartPanel in JarvisHud.tsx for why this exists, stopped existing, and
+ * exists again.
+ *
+ * `flex: 0 0 auto` is load-bearing and is the answer to the 2026-08-05
+ * complaint: the card can never grow into the transcript, whatever ends up
+ * inside it, because its height comes from the card's aspect ratio alone.
+ */
+.hud-chart {
+  /* Was market green and market red — REEL-SPEC §4: positive `#3FD97F`,
+     negative `#FF4D5E` — and deliberately NOT `--up`/`--dn`, because a rising
+     index is not "ok" and a falling one is not a fault, so the card kept its
+     own pair rather than borrowing the app's STATUS semantics.
+
+     Monochrome (owner, 2026-08-10) takes the hue out of both, and the reason
+     for keeping them LOCAL survives the change: these are two steps of ink,
+     not the status tokens, so nothing here moves when a status colour does.
+
+     The distinction is now weight — a gain at full ink, a loss quieter —
+     which is weaker than green-against-red and is why it is not the only
+     channel: `jarvisHudModel.ts` prints the sign into the string, so "+7.27%"
+     and "−7.27%" read as themselves before the colour is looked at. The two
+     values are ladder reads so the card inverts with the rest of the app. */
+  --delta-up: rgb(var(--m255) / 96%);
+  --delta-down: rgb(var(--m255) / 56%);
+
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  /* Left inset matches `.hud-console`'s 2px so the header, the card edge and
+     the transcript below all hang off one line down the column. */
+  padding: 0 2px 12px;
+}
+
+.hud-chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 0 7px;
+}
+
+/* Deliberately NOT `.hud-section-label`. That class is the cockpit's section
+   head — 13px display face, white, with the hard accent cap rule struck under
+   it — and the reference draws none of that here: `COMMODITIES // 1M` is small
+   letterspaced mono in the accent itself, with no rule beneath it, because the
+   card's own lit border is the rule (dash_chart.jpg, top-left).
+
+   "Cyan" in the frame is this azure through a phone camera; --eve-core-rgb is
+   already exactly the reference's #2E9BFF (REEL-SPEC §10). The glow is one
+   short halo, the same restraint as `.hud-section-label`: an edge emitting
+   light, not a smear around it. */
+.hud-chart-title {
+  color: rgb(var(--eve-core-rgb));
+  text-shadow: 0 0 9px rgb(var(--eve-core-rgb) / 45%);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Top-right of the PANEL, not of the card — the frame puts it up on the
+   header line, clear of the trace. No ▲/▼: the reference reads "+7.27%" and
+   nothing else, so the sign and the colour carry direction. */
+.hud-chart-delta {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* Green and red by sign — see `--delta-up`/`--delta-down` on `.hud-chart`. */
+.hud-chart-delta.dir-up {
+  color: var(--delta-up);
+}
+
+.hud-chart-delta.dir-down {
+  color: var(--delta-down);
+}
+
+.hud-chart-delta.dir-flat {
+  color: rgb(var(--m255) / 60%);
+}
+
+/*
+ * The inset card: near-black fill, 1px accent border, soft outer glow
+ * (REEL-SPEC §5.2). Note this is the ONE place on this surface that is a card
+ * rather than a hairline — the file header's "panels are hairlines, not cards"
+ * is about the cast and headlines panes; the reference genuinely insets this
+ * one inside its panel with its own darker fill and its own border.
+ *
+ * 2.7:1 is measured off `dash_A.jpg` (the card is ~307 x 110 device px inside
+ * a ~319px column). Height therefore follows the column's width and never the
+ * content, which is what makes it structurally impossible for this card to eat
+ * the conversation again. The max-height is the belt: on a very wide window
+ * 2.7:1 would still be a big box, and the frame's card is a strip.
+ */
+.hud-chart-card {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 2.7;
+  min-height: 84px;
+  max-height: 172px;
+  background:
+    linear-gradient(180deg, rgb(var(--eve-core-rgb) / 8%), transparent 58%),
+    rgb(var(--m5) / 94%);
+  border: 1px solid rgb(var(--eve-core-rgb) / 62%);
+  border-radius: 2px;
+  /* Black seat line under the lit edge, then the halo — the frame shows the
+     card sitting proud of the panel with light spilling off its border. */
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 62%),
+    0 0 20px rgb(var(--eve-core-rgb) / 22%),
+    inset 0 0 26px rgb(var(--eve-core-rgb) / 8%);
+}
+
+.hud-chart-empty {
+  padding: 10px 10px;
+  color: rgb(var(--m255) / 62%);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.16em;
+  line-height: 1.7;
+  text-transform: uppercase;
+}
+
+/*
+ * Draws itself left to right on entrance — "the chart draws", REEL-SPEC §7.
+ *
+ * The wipe is a `clip-path` on the whole plot, NOT the `stroke-dasharray: 1` +
+ * `pathLength="1"` trick the old sparkline used. That trick is silently broken
+ * here and was measured broken in the Browser pane on 2026-08-06: with
+ * `vector-effect: non-scaling-stroke` WebKit computes the dash pattern in
+ * device space, which throws away the `pathLength` normalisation, so `1` stops
+ * meaning "the whole path" and the trace rested permanently drawn to ~57% with
+ * the rest of it missing. clip-path has no such interaction, is composited,
+ * and is the same mechanism `hud-frame-draw` below already uses (and for the
+ * same reason). Both keyframe ends are spelled out: `inset()` interpolates by
+ * component and mixing forms degrades to a discrete swap.
+ */
+.hud-spark {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: hud-spark-draw 900ms var(--ease-hud) 300ms backwards;
+}
+
+/*
+ * The trace. HARD polyline, sharp vertices — `stroke-linejoin: miter`, not the
+ * `round` the old sparkline used: rounding the joins is exactly the smoothing
+ * the reference does not have (dash_chart.jpg, and REEL-SPEC §5.2 says it in
+ * as many words). The path itself is straight `L` segments; this is the other
+ * half of keeping the corners.
+ *
+ * ~2px and no halo of its own. The predecessor's note here objected to a
+ * *coloured fuzz* around the line, and it was right — but it was written when
+ * the palette was scarlet and the fuzz lightened toward pink. In azure the
+ * line's light is carried by the area fill under it and by the card's own
+ * border glow, both of which are in the frame, so the stroke stays a clean
+ * edge and the bloom stays where the reference puts it.
+ */
+.hud-spark-line {
+  fill: none;
+  /* The saturated accent: on paper a pale trace washes out, and the blue
+     line on the white card is the reference language now. */
+  stroke: rgb(var(--eve-core-rgb) / 96%);
+  stroke-width: 2;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+  /* The card stretches the viewBox; the stroke must not stretch with it. */
+  vector-effect: non-scaling-stroke;
+}
+
+/* The fill arrives behind the leading edge, not with it — structure first,
+   then substance, the same beat as the panels' edge-then-body. The wipe is on
+   the plot as a whole (see `.hud-spark`), so the line sweeps in ahead of its
+   own shading rather than the two landing together. */
+.hud-spark-area {
+  animation: hud-fade 620ms var(--ease-hud) 700ms backwards;
+}
+
+@keyframes hud-spark-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Series name top-left INSIDE the card, with the instrument's currency as a
+   dim suffix — the frame reads "SILVER $/oz", the unit clearly subordinate to
+   the name. */
+.hud-chart-series {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  color: rgb(var(--m255) / 92%);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+}
+
+.hud-chart-unit {
+  color: rgb(var(--m255) / 40%);
+  font-size: 7.5px;
+  font-style: normal;
+  letter-spacing: 0.1em;
+}
+
+/* Latest close, bottom-left, bold white — the biggest text on the card, the
+   way "77.94" sits in the frame. The black halo is not decoration: the trough
+   of the trace comes down into this corner and the area fill is lit there, so
+   without it the digits lose their edge against their own chart. */
+.hud-chart-value {
+  position: absolute;
+  bottom: 5px;
+  left: 9px;
+  color: rgb(var(--m255) / 98%);
+  text-shadow: 0 0 10px rgb(0 0 0 / 92%);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* Timeframe bottom-right, tiny and dim — it repeats the header's second half,
+   which is what the reference does (`1M` in both places). */
+.hud-chart-span {
+  position: absolute;
+  right: 9px;
+  bottom: 8px;
+  color: rgb(var(--m255) / 42%);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.18em;
+}
+
+/* ══════════════════════════════════════════════════════ console panel */
+
+.hud-console {
+  position: relative;
+  display: flex;
+  /* Takes whatever the chart card above it does not (`.hud-column-right`). */
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  /* Foot clearance for the shell's command field, which docks over this
+     panel on the news view (styles.css). */
+  padding: 6px 2px 50px;
+}
+
+/* The log fills the whole right column, the way frame 7 reads — and it is
+   the transcript, so it scrolls. `min-height: 0` is what actually lets it:
+   without it a flex child refuses to shrink below its content and the box
+   grows past the panel instead of scrolling inside it.
+
+   The bar is Eevee's own light at low alpha rather than the platform's, so a
+   scrollbar on the HUD reads as part of the instrument and not as a web page
+   that wandered in. */
+.hud-console-log {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 9px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgb(var(--eve-core-rgb) / 34%) transparent;
+  scrollbar-width: thin;
+}
+
+.hud-console-log:focus-visible {
+  outline: 1px solid rgb(var(--eve-core-rgb) / 45%);
+  outline-offset: 2px;
+}
+
+.hud-console-log::-webkit-scrollbar {
+  width: 4px;
+}
+
+.hud-console-log::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hud-console-log::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: rgb(var(--eve-core-rgb) / 34%);
+}
+
+.hud-console-log::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--eve-core-rgb) / 55%);
+}
+
+/* ═════════════════════════════════════════════════ activity bar */
+/*
+ * The reel's blue bar under the chart (dash_convo.jpg): a short chamfered
+ * strip, bright azure, present while a turn is in flight. The left cap is
+ * cut at the panel-corner slope; the sweep is indeterminate because the
+ * bar reports THAT she is working, not how far along she is — a percentage
+ * here would be invented data.
+ */
+.hud-progress {
+  position: relative;
+  flex: none;
+  width: 176px;
+  height: 12px;
+  margin: 10px 0 2px;
+  overflow: hidden;
+  background: rgb(var(--eve-core-rgb) / 16%);
+  clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.hud-progress-fill {
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--eve-glow-rgb)),
+    rgb(var(--eve-core-rgb))
+  );
+  animation: hud-progress-sweep 1.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes hud-progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-progress-fill {
+    animation: none;
+    width: 100%;
+    opacity: 0.7;
+  }
+}
+
+/* A turn must not be squeezed to nothing by the ones after it. */
+.hud-console-line {
+  flex: 0 0 auto;
+}
+
+.hud-console-line {
+  color: rgb(var(--m255) / 88%);
+  /* Courier New bold, 12.5px: the reel's console is bold THROUGHOUT —
+     the `$` lines dim by colour, never by weight (t_console_big). */
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.55;
+}
+
+.hud-console-line.is-owner {
+  color: rgb(var(--m255) / 66%);
+}
+
+.hud-console-line.is-eevee {
+  color: rgb(var(--m255) / 96%);
+  font-weight: 700;
+}
+
+/* Long narration settles into the reel's dim body tone. */
+.hud-console-line.is-dim {
+  color: rgb(var(--m255) / 55%);
+}
+
+.hud-console-line.is-live {
+  animation: hud-rise 320ms var(--ease-hud) both;
+}
+
+@keyframes hud-rise {
+  from {
+    transform: translateY(10px);
+  }
+}
+
+/* ═══════════════════════════════════════════════ bottom-corner tags */
+
+.hud-tags {
+  position: absolute;
+  bottom: 14px;
+  z-index: 30;
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  color: rgb(var(--m255) / 45%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.hud-tags.tags-left {
+  left: 16px;
+}
+
+/* The reel's own corner: the whole flag row sits bottom-right (dash_A),
+   tucked under the docked orb rather than across from it. */
+.hud-tags.tags-right {
+  right: 16px;
+}
+
+.hud-tag-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(var(--m255) / 70%);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud-tag-button:hover,
+.hud-tag-button:focus-visible {
+  color: rgb(var(--m255) / 95%);
+  outline: none;
+  text-shadow: 0 0 10px rgb(var(--m255) / 60%);
+}
+
+/* ═══════════════════════════════════════════════════ breaking interrupt */
+
+/* Centred on the SCREEN, not on the window.
+ *
+ * It was centred at 50% and up to 62vw wide, which was fine while the right
+ * column held a chart card whose top was decorative. The headlines are up
+ * there now and their label is the first thing read, so a centred banner
+ * printed "BREAKING …" straight through `TODAY_HEADLINES // US`. Breaking news
+ * belongs over the broadcast anyway; 32% is the middle of the left column at
+ * the stage's 1.76:1 split. */
+.hud-breaking {
+  position: absolute;
+  top: 32px;
+  left: 32%;
+  z-index: 45;
+  display: flex;
+  align-items: stretch;
+  max-width: min(720px, 56vw);
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(var(--m24) / 97%);
+  box-shadow:
+    0 0 0 1px rgb(var(--fault-rgb) / 55%),
+    0 18px 44px rgb(0 0 0 / 60%),
+    0 0 34px rgb(var(--fault-rgb) / 22%);
+  transform: translateX(-50%);
+  animation: hud-breaking-in 520ms var(--ease-hud) both;
+}
+
+.hud-breaking-tag {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 10px;
+  background: var(--hot);
+  color: rgb(var(--m255));
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  animation: hud-blink 1.6s ease-in-out infinite;
+}
+
+@keyframes hud-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.hud-breaking-title {
+  overflow: hidden;
+  padding: 8px 12px;
+  color: rgb(var(--m255) / 96%);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-breaking-source {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-right: 12px;
+  color: rgb(var(--m255) / 52%);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+@keyframes hud-breaking-in {
+  from {
+    transform: translateX(-50%) translateY(-12px);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════ orb */
+
+.hud-orb {
+  position: absolute;
+  right: 20px;
+  bottom: 24px;
+  z-index: 40;
+  /* Grew with every other orb (owner, 2026-07-28) — ring parity holds. */
+  width: 174px;
+  height: 174px;
+  border-radius: 50%;
+  /* A soft dark fade only — the ring's interior reads open, like the awake
+     face, while console text underneath stays quiet. */
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgb(var(--m10) / 78%) 40%,
+    rgb(var(--m10) / 40%) 62%,
+    transparent 76%
+  );
+}
+
+.hud-orb-attention {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  z-index: 3;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--semantic-approval);
+  box-shadow: 0 0 14px rgb(var(--warn-rgb) / 55%);
+  color: var(--ink-on-light);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
+/* The ring's own state colouring lives in eeveeRing.css, keyed off the
+   `is-*` / `health-*` classes this surface already carries. Only the
+   offline dimming of the whole orb belongs to the surface. */
+.jarvis-hud.health-offline .hud-orb {
+  opacity: 0.5;
+  filter: saturate(0.5);
+}
+
+/* ══════════════════════════════════════════════════════════ view movement */
+
+/*
+ * The HUD arrives as one move: the surface lifts out of a soft blur while
+ * each section rises in sequence, so raising the news never reads as a cut.
+ */
+.jarvis-hud.is-entering {
+  animation: hud-view-in 180ms var(--ease-hud) both;
+}
+
+.jarvis-hud.is-entering .hud-cast,
+.jarvis-hud.is-entering .hud-headlines,
+.jarvis-hud.is-entering .hud-chart,
+.jarvis-hud.is-entering .hud-console {
+  -webkit-mask-image: var(--nano-cell);
+  mask-image: var(--nano-cell);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: var(--nano-tile);
+  mask-size: var(--nano-tile);
+  /* The cell is three intersecting band families — see --nano-cell. They must
+     be composited as an intersection; the default add would union them back
+     into near-full coverage and there would be no cell. */
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  animation: hud-panel-in 720ms var(--ease-hud) both;
+}
+
+/* The framed panels' BODIES land well after their struck edges (90/130ms,
+   below). Body and edge used to carry the SAME delays, so the outline and the
+   fill arrived on the same frame and the assembly read as one fade rather than
+   as a panel being drawn and then filled. 120ms of clearance is the least that
+   reads as two events rather than one. */
+.jarvis-hud.is-entering .hud-cast {
+  animation: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.jarvis-hud.is-entering .hud-headlines {
+  animation: hud-panel-in 280ms var(--ease-hud) 420ms both;
+}
+
+.jarvis-hud.is-entering .hud-chart {
+  animation: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Pushed 250ms → 290ms now the chart card is above it again. The right column
+   assembles top-down, and the console arriving with the card read as one
+   block; the stagger is the point (REEL-SPEC §7 — panels are staggered, left
+   leads and right follows). */
+.jarvis-hud.is-entering .hud-console {
+  animation: hud-panel-in 280ms var(--ease-hud) 500ms both;
+}
+
+.jarvis-hud.is-entering .hud-tape {
+  animation: hud-tape-in 280ms var(--ease-hud) 900ms both;
+}
+
+.jarvis-hud.is-entering .hud-orb {
+  animation: hud-orb-in 260ms var(--ease-hud) 900ms both;
+}
+
+@keyframes hud-view-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+
+/* Panels accrete. hud-frame-draw strikes the edge first and the cells fill in
+   behind it (see the delays above), so the order reads as edge, then
+   material: the frame is drawn and then the panel is poured into it. */
+@keyframes hud-panel-in {
+  0% {
+    opacity: 0;
+    --nano-r: 6%;
+    transform: translateY(10px) scale(0.994);
+  }
+
+  40% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 1;
+    --nano-r: 100%;
+    transform: none;
+  }
+}
+
+/*
+ * The assembly (owner, 2026-08-03): the framed panes do not simply fade up,
+ * they are DRAWN. A bright accent edge runs the border while the panel's own
+ * body arrives behind it, so the cockpit reads as being built rather than
+ * revealed. `clip-path` on an overlay, so the panel's real border is
+ * untouched and nothing here can shift layout.
+ *
+ * The chart's strike is on the CARD, not on `.hud-chart` — the card is the
+ * thing with a border in the reference; the header line above it is loose type
+ * on the canvas, and striking a rectangle around both would draw a frame that
+ * does not exist in the frame. One consequence, accepted: `.hud-chart-card`
+ * clips its overflow (the trace fills it edge to edge), so the outer half of
+ * this overlay's halo is clipped away and only the inset glow reads. That is
+ * the correct trade — the alternative is the trace escaping the card.
+ */
+.jarvis-hud.is-entering .hud-cast {
+  position: relative;
+}
+
+.jarvis-hud.is-entering .hud-cast::after,
+.jarvis-hud.is-entering .hud-chart-card::after {
+  position: absolute;
+  /* Pinned. The overlay is always the full panel; what opens is the CLIP, not
+     the box — see hud-frame-draw. */
+  inset: 0;
+  z-index: 2;
+  border: 1px solid rgb(var(--eve-hot-rgb) / 90%);
+  box-shadow:
+    0 0 16px rgb(var(--eve-core-rgb) / 55%),
+    inset 0 0 16px rgb(var(--eve-core-rgb) / 22%);
+  content: "";
+  pointer-events: none;
+  animation: hud-frame-draw 260ms var(--ease-hud) both;
+}
+
+.jarvis-hud.is-entering .hud-cast::after {
+  animation-delay: 0ms;
+}
+
+.jarvis-hud.is-entering .hud-chart-card::after {
+  animation-delay: 80ms;
+}
+
+/* The pane chrome draws first. A same-material veil hides the live contents
+   while the panel fills, then clears before copy arrives. It changes no
+   settled geometry or palette; it only makes the staged assembly visible. */
+.jarvis-hud.is-entering .hud-cast::before,
+.jarvis-hud.is-entering .hud-chart-card::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: "";
+  pointer-events: none;
+  animation: hud-content-veil 260ms var(--ease-hud) both;
+}
+
+.jarvis-hud.is-entering .hud-cast::before {
+  background: radial-gradient(
+    72% 104% at 36% 46%,
+    rgb(var(--m30)) 0%,
+    rgb(var(--m19)) 38%,
+    rgb(var(--m11)) 68%,
+    rgb(var(--m5)) 100%
+  );
+  animation-delay: 240ms;
+}
+
+.jarvis-hud.is-entering .hud-chart-card::before {
+  background:
+    linear-gradient(180deg, rgb(var(--eve-core-rgb) / 8%), transparent 58%),
+    rgb(var(--m5) / 94%);
+  animation-delay: 320ms;
+}
+
+.jarvis-hud.is-entering .hud-chart-head {
+  animation: hud-copy-in 280ms var(--ease-hud) 420ms both;
+}
+
+.jarvis-hud.is-entering .hud-spark {
+  animation: hud-spark-draw 250ms var(--ease-hud) 900ms backwards;
+}
+
+.jarvis-hud.is-entering .hud-spark-area {
+  animation: hud-fade 160ms var(--ease-hud) 1.02s backwards;
+}
+
+.jarvis-hud.is-entering .hud-media-video {
+  animation: hud-media-reveal 150ms var(--ease-hud) 1.55s both;
+}
+
+.jarvis-hud.is-entering .hud-headline-row:nth-child(1) {
+  animation-delay: 440ms;
+}
+
+.jarvis-hud.is-entering .hud-headline-row:nth-child(2) {
+  animation-delay: 520ms;
+}
+
+.jarvis-hud.is-entering .hud-headline-row:nth-child(3) {
+  animation-delay: 600ms;
+}
+
+.jarvis-hud.is-entering .hud-headline-row:nth-child(4) {
+  animation-delay: 680ms;
+}
+
+@keyframes hud-content-veil {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes hud-copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes hud-media-reveal {
+  from {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+}
+
+/*
+ * Opens from the centre of the panel to its full edge — an edge being struck,
+ * not a border being faded in.
+ *
+ * It opens by CLIP, not by `inset`. Animating inset animates four layout
+ * properties for 760ms on two panels, at the exact moment the arriving
+ * surface is doing its most expensive work — the same bug, with the same
+ * cause, that the transit-sweep rules in styles.css were fixed for (they were
+ * animating `width`; see the note there). clip-path is composited and never
+ * touches layout, and it also clips the border and the outer box-shadow with
+ * it, so the glow opens with the edge instead of hanging in the air ahead of
+ * it. Four explicit components on both ends: inset() interpolates by
+ * component, and mixing `inset(0)` with a four-value form is the kind of
+ * thing that silently degrades to a discrete swap.
+ *
+ * It ends at 0.28, not 0. Fading the strike to nothing threw away the facet
+ * it had just drawn; leaving a fifth of it on keeps the panel's edge reading
+ * as struck rather than as a rectangle that happens to have a border.
+ */
+@keyframes hud-frame-draw {
+  0% {
+    clip-path: inset(50% 50% 50% 50%);
+    opacity: 0;
+  }
+
+  18% {
+    opacity: 1;
+  }
+
+  70% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 0.28;
+  }
+}
+
+@keyframes hud-tape-in {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes hud-orb-in {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+
+/* Exit: the cockpit recedes while the next surface takes the screen. */
+.jarvis-hud.is-leaving {
+  animation: hud-view-out 380ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes hud-view-out {
+  to {
+    opacity: 0;
+    transform: scale(0.992);
+    filter: blur(6px);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════ responsive */
+
+@media (max-width: 980px) {
+  .hud-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hud-column-right {
+    display: none;
+  }
+}
+
+@media (max-height: 700px) {
+  .hud-console {
+    padding-bottom: 44px;
+  }
+
+  /* On a short window the card's 2.7:1 height is measured against a width that
+     has not shrunk with it, so the strip would take a much larger share of the
+     column than it does in `dash_A.jpg`. The conversation wins the tie —
+     that is the 2026-08-05 instruction and it outranks the aspect ratio. */
+  .hud-chart-card {
+    max-height: 108px;
+    min-height: 68px;
+  }
+
+  .hud-chart-value {
+    font-size: 13px;
+  }
+}
+
+/*
+ * Targeted reduced-motion: every loop stops and the entrance collapses to a
+ * short opacity fade, so state changes stay legible without movement.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .hud-tape-track,
+  .hud-planet,
+  /* The cell selector, not a bare `.hud-star`: only 9n+1 spans animate now,
+     and a one-class rule loses to that two-class one on specificity — the
+     field would have kept waking right through prefers-reduced-motion. The
+     cells then rest at the inline opacity the component gives each span,
+     which leaves a still, dim ceiling rather than a blank pane. */
+  .hud-star:nth-child(9n + 1),
+  .hud-breaking-tag,
+  .hud-media-video,
+  /* The trace and its fill rest complete: `backwards` fill means killing the
+     animation leaves the finished chart, not an undrawn one. */
+  .hud-spark,
+  .hud-spark-area,
+  .hud-headline-row {
+    animation: none;
+  }
+
+  .jarvis-hud.is-entering,
+  .jarvis-hud.is-entering .hud-cast,
+  .jarvis-hud.is-entering .hud-headlines,
+  .jarvis-hud.is-entering .hud-chart,
+  .jarvis-hud.is-entering .hud-console,
+  .jarvis-hud.is-entering .hud-tape,
+  .jarvis-hud.is-entering .hud-orb,
+  .jarvis-hud.is-leaving,
+  .hud-console-line.is-live,
+  .hud-breaking {
+    animation-duration: 120ms;
+    animation-name: hud-fade;
+  }
+}
+
+@keyframes hud-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .jarvis-hud.is-entering .hud-cast,
+  .jarvis-hud.is-entering .hud-headlines,
+  .jarvis-hud.is-entering .hud-chart,
+  .jarvis-hud.is-entering .hud-console,
+  .hud-headline-row {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}

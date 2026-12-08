@@ -1,0 +1,359 @@
+/*
+ * The drive overlays, in Eevee's livery.
+ *
+ * Self-contained on purpose: these render in their own lightweight windows and
+ * must not depend on the main stylesheet loading. `--drive-blue` restates her
+ * accent here so the overlay matches her UI without pulling the whole token
+ * ladder in.
+ *
+ * BLACK since 2026-08-10 (owner: "the computer use color hues and the color
+ * of her mouse are now just black"), following `--eve-core-rgb` off the azure
+ * with the rest of the app.
+ *
+ * The name is deliberately NOT renamed to `--drive-ink`: it is spelled out in
+ * `drive_overlay.rs` and `app_drive.rs` prose as "the blue hue", and a token
+ * rename here would leave those pointing at nothing. The value is the change.
+ *
+ * These windows have no theme to follow. They float over the owner's real
+ * desktop — which is his wallpaper, not our canvas — so they do not flip with
+ * the app: black in both, and the halo and glass fill carry them over dark
+ * desktops the way the drop-shadows always carried them over light ones.
+ */
+
+:root {
+  --drive-blue: 0 0 0; /* black — the accent the rest of the UI uses */
+  /*
+   * The second reading — a posted TYPE event, against a click's plain ring.
+   *
+   * It was the azure lifted toward white, i.e. it read by being brighter.
+   * There is no brighter black, so this is the same value and the ripple that
+   * uses it carries its distinction on the border instead (see
+   * `.drive-ripple--type`), the way scroll and drag already do with dashes.
+   * Kept as its own token so the two readings stay separable if a hue
+   * returns.
+   */
+  --drive-hot: 0 0 0;
+}
+
+/*
+ * Transparency, asserted rather than assumed.
+ *
+ * `!important` and the `#root` selector are here because of the failure that
+ * put them here: the app's own `styles.css` leaked into the overlay window,
+ * painted `body` and `:root` with a solid colour, and turned a click-through
+ * annotation layer into an opaque full-screen sheet over the whole display.
+ * The owner could not see or click anything and had to hard-restart the
+ * machine.
+ *
+ * `main.tsx` now keeps that stylesheet out of this window entirely, which is
+ * the real fix. This is the second line of defence: if any stylesheet ever
+ * arrives here again, it cannot make this window opaque.
+ */
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+  background-color: transparent !important;
+  overflow: hidden;
+  /* The window itself is the click surface; nothing here scrolls or selects. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* --- The full-screen HUD: edge hue + drawn cursor ------------------------ */
+
+/*
+ * Visible as soon as this window exists — the NATIVE window's visibility is the
+ * gate, not a CSS class.
+ *
+ * It used to start at `opacity: 0` and wait for the `attached` event to add
+ * `is-active`. That event is emitted at the same moment the window is created,
+ * so it always arrived before this webview had loaded and attached its
+ * listener: the class never landed, and the hue was never once visible on the
+ * owner's screen. The window is only ever shown while a drive session is open,
+ * so there is nothing for a class to add.
+ */
+.drive-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none; /* click-through is enforced natively too */
+  opacity: 1;
+}
+
+/*
+ * The hue that takes over the screen.
+ *
+ * The mirror of the warm wash a computer-use agent lays over the display while
+ * it works — only black (owner, 2026-08-10). It is a WASH, not a border: a
+ * full-screen tint that is
+ * clearest at the edges and thins toward the middle, so the owner's own work
+ * stays readable while the whole display is unmistakably under someone else's
+ * hands. The first version of this was a thin inset ring and read as nothing at
+ * all.
+ */
+.drive-hue {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 125% 110% at 50% 50%,
+      rgb(var(--drive-blue) / 0%) 22%,
+      rgb(var(--drive-blue) / 18%) 60%,
+      rgb(var(--drive-blue) / 42%) 100%
+    );
+  box-shadow:
+    inset 0 0 0 3px rgb(var(--drive-blue) / 75%),
+    inset 0 0 60px 6px rgb(var(--drive-blue) / 45%),
+    inset 0 0 160px 40px rgb(var(--drive-blue) / 28%);
+  animation: drive-breathe 3.4s ease-in-out infinite;
+}
+
+@keyframes drive-breathe {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drive-hue {
+    animation: none;
+    opacity: 0.85;
+  }
+}
+
+/*
+ * Her cursor. A black arrow with a soft halo that glides to each target. The
+ * transition is what makes it "move" rather than teleport; the executor paces
+ * actions far enough apart that the glide always lands first.
+ */
+/*
+ * Her pointer travels; it does not appear.
+ *
+ * The transition used to be 200ms, and the executor posted the event in the
+ * same breath as the overlay update — so the pointer was already at its
+ * destination when the click happened and the movement was never visible. The
+ * duration here and CURSOR_GLIDE_MS in `app_drive.rs` are two halves of one
+ * number: the Rust side waits out this glide before it posts.
+ *
+ * The easing is deliberately mouse-like — a quick start, a long settle —
+ * rather than the linear slide of something being animated.
+ */
+.drive-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  transition: transform 520ms cubic-bezier(0.32, 0.72, 0.16, 1);
+  will-change: transform;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%))
+    drop-shadow(0 0 9px rgb(var(--drive-blue) / 75%))
+    drop-shadow(0 0 22px rgb(var(--drive-blue) / 45%));
+}
+
+/* The idle tell.
+ *
+ * On its own layer so the drift cannot fight the travel transform on the
+ * parent. While she is thinking between actions the pointer breathes and sways
+ * a little, the way a hand resting on a mouse never quite holds still — that
+ * is how the owner knows she is still on it rather than stuck. */
+.drive-cursor-bob {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: drive-idle 2.6s ease-in-out infinite;
+}
+
+@keyframes drive-idle {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(1.5px, -1.5px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate(0.5px, 1.5px) rotate(0.5deg);
+  }
+  75% {
+    transform: translate(-1.5px, -0.5px) rotate(1.5deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+.drive-cursor-arrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Glassy: the desktop shows through the arrow, ink only at its edge. */
+  backdrop-filter: blur(1px);
+  -webkit-backdrop-filter: blur(1px);
+}
+
+/* The pulse a posted event leaves under the cursor. */
+.drive-ripple {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid rgb(var(--drive-blue) / 85%);
+  transform: translate(-50%, -50%);
+  animation: drive-ripple 460ms ease-out forwards;
+}
+
+/* Was a colour change, which said nothing once both poles went black. A type
+   event now reads as the heavier ring, which is the same kind of distinction
+   scroll and drag draw with their dashes. */
+.drive-ripple--type {
+  border-color: rgb(var(--drive-hot) / 85%);
+  border-width: 3.5px;
+}
+
+.drive-ripple--scroll,
+.drive-ripple--drag {
+  border-style: dashed;
+}
+
+@keyframes drive-ripple {
+  from {
+    width: 8px;
+    height: 8px;
+    opacity: 0.9;
+  }
+  to {
+    width: 54px;
+    height: 54px;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drive-cursor {
+    transition: none;
+  }
+  .drive-cursor-bob {
+    animation: none;
+  }
+  .drive-ripple {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* --- The pill: "Eevee is using your computer" --------------------------- */
+
+/*
+ * Light, centred, and quiet — the shape the owner already recognises from the
+ * agent that does this in orange, rendered in Eevee's blue.
+ *
+ * The first version was a small dark bar pinned to the top of the screen and
+ * read as a different thing entirely. This one matches: a soft light capsule
+ * floating in the middle of the display, a live dot, and the sentence. The stop
+ * affordance stays hidden until the pointer is over it, so at rest it says one
+ * thing and only one thing.
+ */
+.drive-pill {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: max-content;
+  height: max-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 30px;
+  border: 1px solid rgb(var(--drive-blue) / 30%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 94%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    0 0 0 6px rgb(var(--drive-blue) / 9%),
+    0 10px 34px rgb(0 0 0 / 18%),
+    0 0 30px rgb(var(--drive-blue) / 26%);
+  color: rgb(0 0 0);
+  font: 600 17px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  appearance: none;
+  transition: box-shadow 180ms ease, background 180ms ease;
+}
+
+.drive-pill:hover {
+  background: rgb(255 255 255 / 97%);
+  box-shadow:
+    0 0 0 7px rgb(var(--drive-blue) / 14%),
+    0 12px 38px rgb(0 0 0 / 22%),
+    0 0 38px rgb(var(--drive-blue) / 36%);
+}
+
+.drive-pill-orb {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: rgb(var(--drive-blue));
+  box-shadow: 0 0 12px rgb(var(--drive-blue) / 95%);
+  animation: drive-pulse 1.4s ease-in-out infinite;
+  flex: none;
+}
+
+@keyframes drive-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.drive-pill-label em {
+  font-style: normal;
+  opacity: 0.55;
+}
+
+/* Hidden at rest so the resting pill is just the sentence, the way the owner
+   expects it to look; revealed the moment the pointer is over it, because a
+   layer you cannot dismiss is the thing that cost him a restart. */
+.drive-pill-stop {
+  max-width: 0;
+  margin-left: 0;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: rgb(var(--drive-blue) / 14%);
+  color: rgb(0 0 0);
+  font-weight: 700;
+  font-size: 14px;
+  opacity: 0;
+  transition:
+    max-width 200ms ease,
+    opacity 160ms ease,
+    padding 200ms ease,
+    margin 200ms ease;
+}
+
+.drive-pill:hover .drive-pill-stop {
+  max-width: 90px;
+  margin-left: 4px;
+  padding: 4px 12px;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drive-pill-orb {
+    animation: none;
+  }
+}

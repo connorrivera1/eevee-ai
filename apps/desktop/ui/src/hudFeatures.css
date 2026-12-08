@@ -1,0 +1,1736 @@
+/*
+ * Chrome for the three reel features added on top of the base HUD:
+ * the return brief, the scene dot row, and the radial command dial.
+ *
+ * Same token language as jarvisHud.css: the livery's scarlet as the one
+ * accent, titanium ink, green/red reserved for semantics, thin glowing
+ * hairlines, translucent panels.
+ */
+
+.away-brief,
+.radial-menu,
+.hud-scene-dots {
+  --f-accent: var(--accent);
+  /* Titanium. This one token supplies EVERY structural line in all three
+     features — the brief's border, its head divider, the dial's segment
+     strokes — and at white/20% it composited to about rgb(57 57 57): a flat
+     achromatic grey that neither read as structure nor carried any of the
+     livery's silver. */
+  --f-hairline: rgb(var(--ti-rgb) / 45%);
+  --f-fill: rgb(var(--m8) / 84%);
+}
+
+/* ------------------------------------------------------- while you were away */
+
+.away-brief {
+  position: relative;
+  overflow: hidden;
+  max-height: 100%;
+  padding: 0 0 10px;
+  background: var(--f-fill);
+  border: 1px solid var(--f-hairline);
+  border-radius: var(--radius-m);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 45%),
+    inset 0 0 26px rgb(var(--m100) / 9%);
+}
+
+.away-brief::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* The nose block. This is the largest panel these features own and its
+     entire scarlet presence was an 11×1px tick at 80% — the definition of
+     scarlet spent as a token instead of as a block. */
+  width: 72px;
+  height: 3px;
+  background: var(--f-accent);
+  content: "";
+  opacity: 1;
+}
+
+.away-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 11px 7px;
+  border-bottom: 1px solid var(--f-hairline);
+  background: rgb(var(--m14) / 45%);
+}
+
+.away-title {
+  /* Wakandan display face — pure uppercase, no digits. See the
+     @font-face note in styles.css for why that restriction is the
+     font's own and not a preference. */
+  font-family: var(--font-display);
+  color: rgb(var(--m255) / 85%);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+}
+
+.away-duration {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.away-attention {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 1px solid rgb(var(--warn-rgb) / 45%);
+  border-radius: 2px;
+  color: var(--semantic-approval);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.away-headline {
+  padding: 9px 11px 4px;
+  color: rgb(var(--m255) / 90%);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+}
+
+.away-empty {
+  padding: 4px 11px 8px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.away-list {
+  padding: 4px 11px 0;
+  list-style: none;
+}
+
+.away-line {
+  display: grid;
+  align-items: baseline;
+  padding: 5px 0;
+  border-bottom: 1px solid rgb(var(--m255) / 8%);
+  gap: 3px 8px;
+  grid-template-columns: auto auto 1fr;
+}
+
+.away-line:last-child {
+  border-bottom: none;
+}
+
+.away-line-time {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+}
+
+.away-line-kind {
+  padding: 2px 4px;
+  border: 1px solid rgb(var(--m255) / 28%);
+  border-radius: 2px;
+  color: rgb(var(--m255) / 90%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.16em;
+}
+
+.away-line-text {
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+}
+
+.away-line-source {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  grid-column: 3;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.away-line.needs-owner .away-line-kind {
+  border-color: rgb(var(--warn-rgb) / 55%);
+  color: var(--semantic-approval);
+}
+
+.away-line.needs-owner .away-line-text {
+  color: var(--semantic-approval);
+}
+
+.away-line.kind-goal_blocked .away-line-kind {
+  border-color: rgb(var(--fault-rgb) / 50%);
+  color: var(--semantic-failure);
+}
+
+/* ------------------------------------------------------------- scene dot row */
+
+.hud-scene-dots {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.hud-scene-dot {
+  display: block;
+  padding: 5px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.hud-scene-dot-mark {
+  display: block;
+  width: 5px;
+  height: 5px;
+  background: rgb(var(--m255) / 32%);
+  border-radius: 50%;
+  transition:
+    background 260ms ease,
+    box-shadow 260ms ease,
+    width 260ms ease;
+}
+
+.hud-scene-dot.is-active .hud-scene-dot-mark {
+  width: 16px;
+  background: var(--f-accent);
+  border-radius: 3px;
+  box-shadow: 0 0 10px rgb(var(--m255) / 75%);
+}
+
+.hud-scene-dot.needs-owner .hud-scene-dot-mark {
+  background: var(--semantic-approval);
+  box-shadow: 0 0 10px rgb(var(--warn-rgb) / 70%);
+}
+
+/* ---------------------------------------------------------------- radial dial */
+
+.radial-menu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/*
+ * No drop-shadow here, deliberately. A `drop-shadow(0 0 22px)` on this SVG
+ * blurred the alpha of the WHOLE dial — every segment, every label — into one
+ * grey haze sitting behind the ring, which is both the most expensive filter
+ * on the surface and the least Wakandan thing on it: the dial is defined by
+ * its cut segment edges, and a 22px halo is exactly what dissolves them. The
+ * dial already separates from the scrim underneath it (.hud-dial-layer), so
+ * the haze was buying nothing.
+ */
+.radial-svg {
+  overflow: visible;
+}
+
+.radial-seg-path {
+  fill: rgb(var(--m37) / 78%);
+  stroke: var(--f-hairline);
+  stroke-width: 1;
+  transition:
+    fill 200ms ease,
+    stroke 200ms ease;
+}
+
+.radial-seg.is-enabled {
+  cursor: pointer;
+}
+
+.radial-seg.is-enabled .radial-seg-path {
+  fill: rgb(var(--m50) / 84%);
+  stroke: rgb(var(--m255) / 38%);
+}
+
+.radial-seg.is-enabled:hover .radial-seg-path,
+.radial-seg.is-focused .radial-seg-path {
+  /* The chosen segment is the strongest active moment the dial has, and it
+     was a lighter grey fill with a scarlet hairline — so the dial read as a
+     generic grey pie. Scarlet FILLS it now, and its edge goes to the flare,
+     because red catching light goes white and never pale. */
+  fill: rgb(var(--eve-core-rgb) / 92%);
+  stroke: rgb(var(--eve-hot-rgb) / 85%);
+}
+
+.radial-seg.is-disabled .radial-seg-path {
+  fill: rgb(var(--m20) / 70%);
+  stroke: rgb(var(--m255) / 12%);
+}
+
+.radial-seg-label {
+  font-family: var(--font-mono);
+  fill: rgb(var(--m255) / 88%);
+  font-family: var(--font-display);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+}
+
+.radial-seg.is-disabled .radial-seg-label {
+  fill: rgb(var(--m255) / 38%);
+}
+
+.radial-seg.is-overflow .radial-seg-label {
+  fill: rgb(var(--m255) / 90%);
+}
+
+.radial-seg-approval {
+  fill: var(--semantic-approval);
+}
+
+/* The shared ring sits at the dial's centre, over its hub. */
+.radial-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.radial-hidden-note,
+.radial-empty {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-scene-dot-mark,
+  .radial-seg-path {
+    transition-duration: 100ms;
+  }
+}
+
+/*
+ * The return brief sits over the media pane as an overlay rather than taking
+ * a panel slot, so it can appear and dismiss without reflowing the HUD.
+ */
+.hud-away-overlay {
+  position: absolute;
+  top: 78px;
+  left: 28px;
+  /* Above `.sentinel-face`, which is `z-index: 12` and opaque.
+     They are siblings inside `.eevee-shell`, so at 5 this overlay — and the
+     dock button on it — sat UNDERNEATH the sleep face on the one view it
+     appears on. Visible only as a control that does not respond. */
+  z-index: 14;
+  width: min(46%, 560px);
+  max-height: calc(100% - 220px);
+  pointer-events: auto;
+}
+
+/* ------------------------------------------------------------- widget dock */
+/*
+ * The icon row centred along the bottom edge of the HUD. Kept small and quiet
+ * — it should read as chrome under the scene, never as a toolbar competing
+ * with it.
+ */
+
+.hud-dock {
+  position: absolute;
+  bottom: 32px;
+  left: 24px;
+  z-index: 9;
+  pointer-events: auto;
+}
+
+.hud-dock-shell {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  padding: 4px 5px;
+  /*
+   * A machined plate, not a glass pill.
+   *
+   * This was a translucent fill with a 10px radius, a 9px backdrop blur and
+   * an inset white top highlight — the exact treatment the owner has
+   * rejected twice, and it imports a soft web-toolbar language into a livery
+   * of hard edges and studio light. It is also the most persistently visible
+   * chrome in the app, so it was anchoring everything else as a generic dark
+   * HUD no matter what the surfaces behind it did.
+   *
+   * Square corners, near-opaque carbon, one titanium hairline, and a single
+   * inset top light that reads as a milled edge rather than as gloss.
+   */
+  background: rgb(var(--m8) / 94%);
+  border: 1px solid rgb(var(--ti-rgb) / 42%);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgb(var(--ti-bright-rgb) / 20%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.hud-dock-item {
+  position: relative;
+  display: flex;
+  /* 30×30 so the reel's 20px glyph (HudDock.tsx `Glyph`) has 5px of air on
+     every side; it was 30×28 around a 16px glyph. */
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 6px;
+  /*
+   * The reel's glyphs are white, not grey.
+   *
+   * This was 62%, which made an unselected widget read as half-off. Every
+   * one of the five icons in `orb_dock.jpg` measures 218–253 out of 255 at
+   * its core against a background of 40 — they are all essentially white,
+   * and only the selected one is brighter still (253). The active state is
+   * carried by that last step plus the drop-shadow below, which is how the
+   * frame carries it too.
+   */
+  background: none;
+  color: rgb(var(--m255) / 88%);
+  cursor: pointer;
+  transition:
+    color 200ms ease,
+    background 200ms ease,
+    transform 200ms ease;
+}
+
+.hud-dock-item:hover:not(.is-disabled) {
+  background: rgb(var(--m135) / 20%);
+  color: rgb(var(--m255) / 95%);
+  transform: translateY(-1px);
+}
+
+.hud-dock-item.is-active {
+  background: rgb(var(--m122) / 28%);
+  color: rgb(var(--m255));
+}
+
+.hud-dock-item.is-active svg {
+  filter: drop-shadow(0 0 7px rgb(var(--m255) / 85%));
+}
+
+/* Active marker under the icon, echoing the reel's underline. */
+.hud-dock-underline {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 0;
+  height: 2px;
+  background: var(--accent);
+  /* The bar is 2px and the bloom was 8px of white at 90% — four times its
+     own size — so what actually read was a white neon smear with the scarlet
+     optically washed to pink at every edge. A marker on this livery is a
+     hard block. */
+  border-radius: 0;
+  box-shadow: none;
+  transform: translateX(-50%);
+  transition: width 240ms ease;
+}
+
+.hud-dock-item.is-active .hud-dock-underline {
+  width: 13px;
+  /* The active tab's underline glows like a held note, not a static bar. */
+  animation: dock-underline-live 3.2s ease-in-out infinite;
+}
+
+@keyframes dock-underline-live {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) scaleX(1);
+  }
+
+  50% {
+    opacity: 0.72;
+    transform: translateX(-50%) scaleX(1.25);
+  }
+}
+
+.hud-dock-item.is-disabled {
+  color: rgb(var(--m255) / 22%);
+  cursor: default;
+}
+
+.hud-dock-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  background: var(--semantic-approval);
+  border-radius: 6px;
+  color: var(--ink-on-light);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
+}
+
+.hud-dock-item.has-badge:not(.is-active) {
+  color: rgb(var(--warn-rgb) / 85%);
+}
+
+/* A waiting count is the one thing on the dock allowed to insist. */
+.hud-dock-badge {
+  animation: dock-badge-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes dock-badge-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.14);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-dock-item.is-active .hud-dock-underline,
+  .hud-dock-badge {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-dock-item,
+  .hud-dock-underline {
+    transition-duration: 100ms;
+  }
+
+  .hud-dock-item:hover:not(.is-disabled) {
+    transform: none;
+  }
+}
+
+/* Channel chip beside the greeting, when the owner asked for a named feed. */
+.hud-channel {
+  font-family: var(--font-mono);
+  padding: 2px 6px;
+  border: 1px solid rgb(var(--m255) / 28%);
+  border-radius: 2px;
+  color: rgb(var(--m255) / 88%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------ dial layer */
+/*
+ * The radial command dial is raised over whichever surface owns the screen,
+ * so it gets its own centred layer with a scrim rather than living inside any
+ * one view's chrome.
+ */
+
+.hud-dial-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(
+    60% 60% at 50% 50%,
+    rgb(var(--m7) / 62%),
+    rgb(var(--m7) / 86%)
+  );
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: hud-dial-in 220ms var(--ease-hud) both;
+}
+
+@keyframes hud-dial-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-dial-layer {
+    animation-duration: 100ms;
+  }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   NANOTECH — the dock's switching feedback
+   ═══════════════════════════════════════════════════════════════
+
+   Owner asked for nanotech "between switching buttons in the UI". A dock
+   item that is chosen throws one hex wavefront out from itself and pulls its
+   own glyph together out of cells.
+
+   The wavefront is a pseudo-element on the button, so it costs nothing until
+   a button carries `is-active`, and it cannot affect layout — it is absolutely
+   positioned and `pointer-events: none`, over a button that still has to be
+   clickable.
+*/
+
+.hud-dock-item {
+  position: relative;
+}
+
+.hud-dock-item.is-active::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgb(var(--eve-core-rgb) / 70%);
+  /* A hexagon, not a circle: the wavefront is a cell of the same lattice the
+     rest of the app is built on. */
+  clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+  content: "";
+  pointer-events: none;
+  animation: nano-pulse 620ms var(--ease-hud) both;
+}
+
+.hud-dock-item.is-active svg,
+.hud-dock-item.is-active img {
+  -webkit-mask-image: var(--nano-cell);
+  mask-image: var(--nano-cell);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: var(--nano-tile);
+  mask-size: var(--nano-tile);
+  /* The cell is three intersecting band families — see --nano-cell. They must
+     be composited as an intersection; the default add would union them back
+     into near-full coverage and there would be no cell. */
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  animation: nano-assemble 460ms var(--ease-hud) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-dock-item.is-active::after,
+  .hud-dock-item.is-active svg,
+  .hud-dock-item.is-active img {
+    -webkit-mask-image: none;
+    mask-image: none;
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------- crew */
+/*
+ * The CREW surface: every Claude agent Eevee dispatched — one scannable line
+ * each, opening onto her full brief and the agent's full answer.
+ *
+ * Deliberately built from the SAME tokens as the return brief above rather
+ * than a new language — carbon fill, one titanium hairline, the scarlet nose
+ * block, Wakandan display face for the title, Exo 2 for every label.
+ *
+ * It used to render both halves of every conversation in full, one under the
+ * other, on every row. That is right for two rows and unreadable at fifty
+ * (owner, 2026-08-05: "The new crew page is very confusing to read"), so the
+ * row is now a fixed-height line — dot, state, agent, one-line objective,
+ * time — and everything else is behind a native disclosure. The left accent
+ * rule that carried the speaker now carries the opened detail instead.
+ */
+
+/*
+ * The crew surface, regraded to the cockpit (owner, 2026-08-06: "the crew
+ * tab, i dont understand it and it's ugly"). It was a glassy rounded card —
+ * radius, blur, inner glow, accent bar — which is web-app material the reel
+ * never shows. It is now text on the canvas: a violet wire label over a
+ * hairline, Courier-bold rows at the dash's reading size, and the grid
+ * showing through. Comprehension changes ride the same pass: statuses read
+ * as bracket tags in plain words, and every size came up from the 8.5px
+ * squint the owner was complaining about.
+ */
+.crew-panel {
+  --f-hairline: rgb(var(--wire-rgb) / 30%);
+
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  max-height: 100%;
+  flex-direction: column;
+  padding: 0 0 10px;
+  background: transparent;
+}
+
+.crew-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 2px 7px;
+  border-bottom: 1px solid var(--f-hairline);
+  background: transparent;
+}
+
+.crew-title {
+  color: rgb(var(--wire-rgb) / 94%);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 0 8px rgb(var(--wire-rgb) / 32%);
+}
+
+/* The reel's label grammar: CREW // n dispatched // n live. */
+.crew-title::after {
+  content: " //";
+  color: rgb(var(--wire-rgb) / 55%);
+}
+
+.crew-count {
+  color: rgb(var(--wire-rgb) / 62%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.crew-unheard {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 1px solid rgb(var(--warn-rgb) / 45%);
+  color: var(--semantic-approval);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.crew-close {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid rgb(var(--ti-rgb) / 34%);
+  border-radius: 2px;
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.2;
+}
+
+/* The unheard chip already claimed the free space; the close control just
+   follows it rather than splitting the gap in two. */
+.crew-unheard + .crew-close {
+  margin-left: 0;
+}
+
+.crew-close:hover {
+  border-color: rgb(var(--ti-rgb) / 60%);
+  color: rgb(var(--m255) / 88%);
+}
+
+.crew-headline {
+  flex: 0 0 auto;
+  padding: 9px 2px 4px;
+  color: rgb(var(--m255) / 90%);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+
+.crew-empty {
+  padding: 6px 2px 8px;
+  color: rgb(var(--m255) / 62%);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* The one scrolling region. The head and headline stay put so the surface
+   never loses its identity halfway down a long report. */
+.crew-list {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 2px 11px 0;
+}
+
+/* One row = one line, closed. `<details>` gives the disclosure natively; the
+   marker goes because the row's own state dot and hover already say it opens,
+   and a platform triangle is the one piece of chrome that would read as a web
+   page rather than as the instrument. */
+.crew-row {
+  border-bottom: 1px solid rgb(var(--m255) / 8%);
+}
+
+.crew-row:last-child {
+  border-bottom: none;
+}
+
+.crew-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 2px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.crew-row-head::-webkit-details-marker {
+  display: none;
+}
+
+.crew-row-head:hover,
+.crew-row[open] > .crew-row-head {
+  background: rgb(var(--m255) / 4%);
+}
+
+.crew-row-head:focus-visible {
+  outline: 1px solid rgb(var(--eve-core-rgb) / 55%);
+  outline-offset: -1px;
+}
+
+/* Status, before any word is read: titanium-neutral by default, live in the
+   approval amber, a break in scarlet. */
+.crew-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: rgb(var(--ti-rgb) / 70%);
+  transform: translateY(-1px);
+}
+
+.crew-row.status-running .crew-dot {
+  background: var(--semantic-approval);
+  animation: crew-pulse 1400ms ease-in-out infinite;
+}
+
+.crew-row.status-failed .crew-dot {
+  background: var(--semantic-failure);
+}
+
+.crew-state {
+  width: 84px;
+  flex: 0 0 auto;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+}
+
+/* Statuses read as the cockpit's bracket tags: [ running ], [ done ]. */
+.crew-state::before {
+  content: "[ ";
+}
+
+.crew-state::after {
+  content: " ]";
+}
+
+.crew-row.status-running .crew-state {
+  color: var(--semantic-approval);
+}
+
+.crew-row.status-failed .crew-state {
+  color: var(--semantic-failure);
+}
+
+.crew-agent {
+  max-width: 150px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  color: rgb(var(--wire-rgb) / 78%);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The objective, one line and never more. `min-width: 0` is what lets a flex
+   child ellipsis instead of pushing the clock off the row. */
+.crew-line {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: rgb(var(--m255) / 90%);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crew-when {
+  flex: 0 0 auto;
+  color: rgb(var(--m255) / 72%);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* Everything the collapsed row deliberately does not say. */
+.crew-detail {
+  padding: 2px 2px 10px 16px;
+  border-left: 1px solid rgb(var(--eve-core-rgb) / 40%);
+  margin-left: 3px;
+}
+
+.crew-block {
+  margin-top: 8px;
+}
+
+.crew-block-head {
+  color: rgb(var(--wire-rgb) / 84%);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Her brief in full, paragraphs and all — this is the one place it belongs. */
+.crew-objective {
+  padding: 3px 0 0;
+  color: rgb(var(--m255) / 88%);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+/* The agent's own words, kept exactly as it wrote them — wrapped, never
+   reflowed, and scrolled rather than truncated. A report that has been
+   tidied is a report he cannot check. */
+.crew-report-full {
+  overflow: auto;
+  max-height: 260px;
+  margin: 3px 0 0;
+  padding: 6px 7px;
+  border: 1px solid rgb(var(--ti-rgb) / 26%);
+  border-radius: 2px;
+  background: rgb(var(--m14) / 60%);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.crew-pending {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0 0;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.crew-pulse {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--semantic-approval);
+  animation: crew-pulse 1400ms ease-in-out infinite;
+}
+
+@keyframes crew-pulse {
+  0%,
+  100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+.crew-failure {
+  margin: 3px 0 0;
+  padding: 5px 7px;
+  border: 1px solid rgb(var(--fault-rgb) / 45%);
+  border-radius: 2px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+/* The trace: plain sentences, one per line, not a chip strip. */
+.crew-trace {
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-trace li {
+  color: var(--text-tertiary);
+  font-size: 9.5px;
+  letter-spacing: 0.01em;
+  line-height: 1.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crew-pulse,
+  .crew-row.status-running .crew-dot {
+    animation: none;
+    opacity: 0.8;
+  }
+}
+
+/*
+ * Sits over whatever surface he opened it from, exactly like the return
+ * brief — see `.hud-away-overlay` for why an overlay and not a panel slot.
+ * Wider and taller than the brief, because a transcript is what it is.
+ */
+.hud-crew-overlay {
+  position: absolute;
+  top: 78px;
+  left: 28px;
+  /* Above `.sentinel-face` (z-index 12), for the same reason the brief is. */
+  z-index: 14;
+  display: flex;
+  width: min(56%, 680px);
+  max-height: calc(100% - 190px);
+  pointer-events: auto;
+}
+
+/* ── Where an agent is, right now ──────────────────────────────────────────
+   The middle of a job, which the panel could not show at all: a deputy read
+   as "running" for twenty minutes with no way to tell working from wedged.
+   Fed by `script/eevee-claude-agent`, which narrates each step as it streams.
+
+   On the collapsed row on purpose. It is the answer to the question he opens
+   this page to ask, so it must not be behind a disclosure. */
+/* The summary is a single flex row; this is a second line inside it, so the
+   row has to be allowed to wrap and this has to claim the full width. */
+.crew-row-head {
+  flex-wrap: wrap;
+}
+
+.crew-now {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 0 2px 4px 14px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: rgb(var(--m255) / 62%);
+}
+
+.crew-now-kind {
+  flex: none;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  color: rgb(var(--eve-core-rgb) / 85%);
+}
+
+/* The step itself is the long part, and it is one line: a wrapped four-line
+   tool invocation on every running row rebuilds the wall of text this panel
+   was rewritten to remove. */
+.crew-now-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crew-now-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--m255) / 38%);
+}
+
+/* ── The full trace, once he opens the row ─────────────────────────────── */
+.crew-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.crew-step {
+  display: grid;
+  grid-template-columns: auto 62px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgb(var(--m255) / 70%);
+}
+
+.crew-step-clock {
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--m255) / 34%);
+}
+
+.crew-step-kind {
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  color: rgb(var(--m255) / 45%);
+}
+
+/* A tool call is the skeleton of what it did; its result is supporting
+   detail. Colouring them apart is what makes a long trace scannable. */
+.crew-step.kind-tool .crew-step-kind {
+  color: rgb(var(--eve-core-rgb) / 80%);
+}
+
+.crew-step.kind-tool .crew-step-detail {
+  color: rgb(var(--m255) / 88%);
+}
+
+.crew-step.kind-result .crew-step-detail {
+  color: rgb(var(--m255) / 55%);
+}
+
+.crew-step.kind-done .crew-step-kind {
+  color: rgb(var(--m255) / 70%);
+}
+
+.crew-step-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ═══════════════════════ THE COMPANY MAP (crew, 2026-08-06 night) ═════ */
+/*
+ * bennett-style radial org chart on paper: Eevee's point-sphere at the
+ * centre, one node per specialist on the inner ring, one dot per agent
+ * run outside it, dashed wire connectors, and the exchange panel on the
+ * right when an agent is open. White + blue only.
+ */
+
+.crew-map {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.crew-map-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: 14px;
+  padding: 14px 18px 10px;
+}
+
+.crew-map-title {
+  color: rgb(var(--wire-rgb));
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.crew-map-count {
+  color: rgb(var(--m255) / 55%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.crew-map-close {
+  margin-left: auto;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: rgb(var(--m255) / 55%);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.crew-map-close:hover {
+  color: rgb(var(--eve-core-rgb));
+}
+
+.crew-map-field {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Centred, not top-hung (owner, 2026-08-07 00:41: "center everything,
+     make everything evenly spaced") — the square floats mid-field with
+     even margins, clear of the dock. */
+  place-items: center;
+}
+
+.crew-map-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.crew-map-wires line {
+  stroke: var(--team, rgb(var(--wire-rgb)));
+  opacity: 0.38;
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+  transition: opacity 300ms ease;
+}
+
+.crew-map-wires g.is-dim {
+  opacity: 0.22;
+}
+
+.crew-map-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(220px, 26vh);
+  height: min(220px, 26vh);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Department node: outlined circle + name beneath, the reference's own
+   node grammar. Blue family only; live departments carry the pulse. */
+.crew-map-dept {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  transition: opacity 300ms ease;
+}
+
+.crew-map-dept.is-dim {
+  opacity: 0.35;
+}
+
+.crew-map-dept-ring {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--team, rgb(var(--eve-core-rgb)));
+  border-radius: 50%;
+  background: var(--canvas);
+  place-items: center;
+  transition: box-shadow 300ms ease, border-color 300ms ease;
+}
+
+.crew-map-dept:hover .crew-map-dept-ring,
+.crew-map-dept:focus-visible .crew-map-dept-ring {
+  border-color: var(--team, rgb(var(--eve-core-rgb)));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--team, rgb(var(--eve-core-rgb))) 16%, transparent);
+}
+
+.crew-map-dept.is-live .crew-map-dept-ring {
+  animation: crew-map-live 2.2s ease-in-out infinite;
+}
+
+@keyframes crew-map-live {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--eve-core-rgb) / 30%); }
+  50% { box-shadow: 0 0 0 7px rgb(var(--eve-core-rgb) / 8%); }
+}
+
+.crew-map-dept-ring svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--team, rgb(var(--eve-core-rgb)));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.crew-map-dept-name {
+  max-width: 120px;
+  overflow: hidden;
+  color: rgb(var(--m255) / 78%);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Agent dot: small outlined circle; status carries the fill. */
+.crew-map-agent {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1.5px solid rgb(var(--eve-core-rgb) / 70%);
+  border-radius: 50%;
+  background: var(--canvas);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  transition: opacity 300ms ease, box-shadow 200ms ease;
+}
+
+.crew-map-agent.is-dim {
+  opacity: 0.3;
+}
+
+.crew-map-agent:hover,
+.crew-map-agent.is-selected {
+  box-shadow: 0 0 0 4px rgb(var(--eve-core-rgb) / 16%);
+}
+
+.crew-map-agent.status-running {
+  background: rgb(var(--eve-core-rgb));
+  animation: crew-map-live 1.6s ease-in-out infinite;
+}
+
+.crew-map-agent.status-failed {
+  border-color: rgb(var(--dn-rgb, 220 68 68) / 80%);
+}
+
+.crew-map-empty {
+  position: absolute;
+  top: 72%;
+  left: 50%;
+  max-width: 380px;
+  transform: translateX(-50%);
+  color: rgb(var(--m255) / 60%);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* The exchange panel — the reference's white directory card. */
+.crew-map-dialog {
+  position: absolute;
+  top: 64px;
+  right: 18px;
+  bottom: 18px;
+  z-index: 4;
+  display: flex;
+  width: min(400px, 34vw);
+  flex-direction: column;
+  border: 1px solid rgb(var(--wire-rgb) / 40%);
+  background: rgb(var(--m5) / 92%);
+  box-shadow: 0 8px 40px rgb(0 0 0 / 12%);
+}
+
+.crew-map-dialog-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--team, rgb(var(--wire-rgb))) 40%, transparent);
+  color: var(--team, rgb(var(--wire-rgb)));
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.crew-map-dialog-head em {
+  color: rgb(var(--m255) / 55%);
+  font-style: normal;
+}
+
+.crew-map-dialog-head button {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: rgb(var(--m255) / 55%);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.crew-map-exchange {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.crew-map-exchange p + p {
+  margin-top: 12px;
+}
+
+.crew-map-exchange b {
+  display: block;
+  margin-bottom: 2px;
+  color: rgb(var(--wire-rgb));
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.crew-map-exchange .from-eevee {
+  color: rgb(var(--m255) / 88%);
+}
+
+.crew-map-exchange .from-agent {
+  padding-left: 14px;
+  border-left: 2px solid rgb(var(--eve-core-rgb) / 55%);
+  color: rgb(var(--m255) / 88%);
+}
+
+.crew-map-exchange .is-pending {
+  color: rgb(var(--m255) / 55%);
+}
+
+.crew-map-why {
+  color: var(--warn-ink, rgb(0 0 0));
+  font-size: 11px;
+}
+
+.crew-map-dialog-foot {
+  padding: 10px 12px;
+  border-top: 1px solid rgb(var(--wire-rgb) / 24%);
+  color: rgb(var(--m255) / 55%);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.crew-map-dialog-foot summary {
+  cursor: pointer;
+  color: rgb(var(--eve-core-rgb));
+  list-style: none;
+}
+
+.crew-map-dialog-foot pre {
+  max-height: 200px;
+  margin-top: 8px;
+  overflow: auto;
+  font-weight: 400;
+  white-space: pre-wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crew-map-dept.is-live .crew-map-dept-ring,
+  .crew-map-agent.status-running {
+    animation: none;
+  }
+}
+
+/* The map lays out on a SQUARE stage centred in the field — percentage
+   polar coordinates on the raw 16:10 field stretched the rings into an
+   ellipse and pushed the widest agents off-frame. */
+.crew-map-stage {
+  position: relative;
+  /* 84% and centred: big enough to breathe, clear of the dock both sides. */
+  height: 84%;
+  max-width: 100%;
+  aspect-ratio: 1;
+}
+
+/* The centre ball IS Eevee on this page; the shell's docked orb reads as
+   a second Eevee and collided with the outer ring. */
+.eevee-shell[data-view="crew"] .persistent-eevee-orb {
+  display: none;
+}
+
+.crew-core-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ═════════════ THE COMPANY: team panel additions (2026-08-07 dawn) ════ */
+
+.crew-map-dept-live {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  background: var(--team, rgb(var(--eve-core-rgb)));
+  border-radius: 8px;
+  color: rgb(255 255 255);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  place-items: center;
+}
+
+.crew-map-dept-ring {
+  position: relative;
+}
+
+.crew-map-charter {
+  padding: 10px 12px 2px;
+  color: rgb(var(--m255) / 88%);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.crew-map-capabilities {
+  padding: 4px 12px 10px;
+  border-bottom: 1px solid rgb(var(--wire-rgb) / 22%);
+  color: rgb(var(--m255) / 55%);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* The roster: name chips, wrapped. A working member carries the pulse
+   dot; the filtered member is the blue chip. */
+.crew-map-roster {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 128px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgb(var(--wire-rgb) / 22%);
+  overflow-y: auto;
+}
+
+.crew-map-member {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--team, rgb(var(--eve-core-rgb))) 40%, transparent);
+  background: var(--canvas);
+  color: rgb(var(--m255) / 80%);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.crew-map-member i {
+  width: 6px;
+  height: 6px;
+  background: rgb(var(--m255) / 25%);
+  border-radius: 50%;
+}
+
+.crew-map-member.is-working i {
+  background: var(--team, rgb(var(--eve-core-rgb)));
+  animation: crew-map-live 1.6s ease-in-out infinite;
+}
+
+.crew-map-member:hover,
+.crew-map-member.is-filtered {
+  border-color: var(--team, rgb(var(--eve-core-rgb)));
+  background: color-mix(in srgb, var(--team, rgb(var(--eve-core-rgb))) 10%, transparent);
+  color: rgb(var(--m255));
+}
+
+/* The team log: a chat, not a table. */
+.crew-map-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.crew-map-log p {
+  position: relative;
+  margin: 0 0 12px;
+  padding-right: 44px;
+}
+
+.crew-map-log b {
+  display: block;
+  margin-bottom: 1px;
+  color: rgb(var(--wire-rgb));
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.crew-map-log .from-eevee {
+  color: rgb(var(--m255) / 88%);
+}
+
+.crew-map-log .from-agent {
+  padding-left: 14px;
+  border-left: 2px solid color-mix(in srgb, var(--team, rgb(var(--eve-core-rgb))) 55%, transparent);
+  color: rgb(var(--m255) / 88%);
+}
+
+.crew-map-log time {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: rgb(var(--m255) / 38%);
+  font-size: 9px;
+}
+
+.crew-map-log-empty {
+  color: rgb(var(--m255) / 55%);
+  font-size: 11.5px;
+}
+
+/* ═══════════ THE COMPANY, full density (owner, 2026-08-07 00:15) ══════ */
+
+/* Agent-seat wires whisper; structural wires stay the dotted standard. */
+.crew-map-wires line.is-agent-wire {
+  opacity: 0.14;
+  stroke-dasharray: 1 3;
+}
+
+/* A seat: one named agent. Outlined person node; working = filled pulse;
+   failed = red rim. Small on purpose — the map is a census, the panel is
+   where a seat becomes a person. */
+.crew-map-seat {
+  position: absolute;
+  display: grid;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 1.2px solid color-mix(in srgb, var(--team, rgb(var(--eve-core-rgb))) 62%, transparent);
+  border-radius: 50%;
+  background: var(--canvas);
+  color: var(--team, rgb(var(--eve-core-rgb)));
+  cursor: pointer;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  transition: opacity 300ms ease, box-shadow 180ms ease;
+}
+
+.crew-map-seat svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.crew-map-seat.is-dim {
+  opacity: 0.26;
+}
+
+.crew-map-seat:hover {
+  z-index: 5;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--team, rgb(var(--eve-core-rgb))) 16%, transparent);
+}
+
+.crew-map-seat.is-working {
+  background: var(--team, rgb(var(--eve-core-rgb)));
+  border-color: var(--team, rgb(var(--eve-core-rgb)));
+  color: rgb(255 255 255);
+  animation: crew-map-live 1.6s ease-in-out infinite;
+}
+
+.crew-map-seat.is-failed {
+  border-color: rgb(var(--fault-rgb) / 85%);
+  color: rgb(var(--fault-rgb) / 85%);
+}
+
+/* A duty leaf: the team's standing job, as a doc glyph with a tiny label. */
+.crew-map-duty {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 92px;
+  color: rgb(var(--m255) / 62%);
+  pointer-events: auto;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  transition: opacity 300ms ease;
+}
+
+.crew-map-duty svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--team, rgb(var(--wire-rgb)));
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.crew-map-duty em {
+  overflow: hidden;
+  max-width: 92px;
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-style: normal;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crew-map-duty.is-dim {
+  opacity: 0.22;
+}
+
+/* A key: a wired tool or surface. Dashed rim = built but dormant, gated
+   on the owner. */
+.crew-map-key {
+  position: absolute;
+  display: grid;
+  width: 17px;
+  height: 17px;
+  border: 1.2px solid color-mix(in srgb, var(--team, rgb(var(--eve-core-rgb))) 62%, transparent);
+  border-radius: 50%;
+  background: var(--canvas);
+  color: var(--team, rgb(var(--eve-core-rgb)));
+  place-items: center;
+  transform: translate(-50%, -50%);
+  transition: opacity 300ms ease;
+}
+
+.crew-map-key svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.crew-map-key.is-dormant {
+  border-style: dashed;
+  color: rgb(var(--m255) / 45%);
+  border-color: rgb(var(--m255) / 35%);
+}
+
+.crew-map-key.is-dim {
+  opacity: 0.22;
+}

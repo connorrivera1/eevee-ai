@@ -1,0 +1,94 @@
+/* The boot splash — the plexus ball, the name letter by letter, the
+   byline, then the room. Paper and grid so the fade lands seamlessly on
+   the UI behind it. */
+
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(64% 54% at 50% 44%, rgb(var(--eve-core-rgb) / 6%), transparent 70%),
+    var(--canvas);
+  transition: opacity 640ms ease;
+}
+
+.boot-splash::before {
+  position: absolute;
+  inset: 0;
+  background-image: var(--grid-mesh);
+  content: "";
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.boot-splash.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-splash-ball {
+  width: min(300px, 34vh);
+  height: min(300px, 34vh);
+  animation: boot-ball-in 900ms var(--ease-hud, ease) both;
+}
+
+@keyframes boot-ball-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.boot-splash-word {
+  display: flex;
+  gap: 0.08em;
+  margin-top: 26px;
+  color: rgb(var(--m255) / 92%);
+  font-family: var(--mark-font);
+  font-size: 30px;
+  font-weight: var(--mark-weight);
+  letter-spacing: 0.12em;
+}
+
+.boot-splash-word span {
+  animation: boot-letter-in 300ms ease both;
+}
+
+@keyframes boot-letter-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.boot-splash-byline {
+  margin-top: 12px;
+  color: rgb(var(--m255) / 50%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  animation: boot-letter-in 500ms ease 2.1s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-splash-ball,
+  .boot-splash-word span,
+  .boot-splash-byline {
+    animation: none;
+  }
+}

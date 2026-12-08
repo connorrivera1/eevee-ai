@@ -1,0 +1,801 @@
+/*
+ * Map scene chrome. The basemap itself is a real vector map whose style
+ * (`assets/reelMap.style.json`) is authored directly in the livery — carbon
+ * ground, titanium labels, scarlet network; everything in this file is the
+ * overlay that makes it read as Eevee's surface rather than an embedded
+ * web map.
+ */
+
+.map-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Pinned dark in both themes: this is space behind the planet (content,
+     like the earth imagery itself), not chrome. */
+  background: rgb(var(--m8));
+}
+
+/*
+ * Space. Sits behind the canvas; the style's sky leaves everything that is
+ * not the planet or its atmosphere transparent, so at globe altitude the
+ * stars show through around the sphere. Opacity is driven from the engine's
+ * own move events (see MapScene) so the sky fades exactly with the
+ * projection blend — hidden entirely once the world is a flat sheet.
+ */
+.map-stars {
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+  pointer-events: none;
+}
+
+/* The sky is alive: the whole field drifts imperceptibly, and the stars
+   twinkle in three staggered families. Twinkle is scale, not opacity —
+   each star carries its own seeded brightness that must survive. */
+.map-stars svg {
+  animation: star-drift 300s ease-in-out infinite alternate;
+}
+
+@keyframes star-drift {
+  from {
+    transform: translate(0, 0);
+  }
+
+  to {
+    transform: translate(-14px, 9px);
+  }
+}
+
+.map-stars circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: star-twinkle 4.6s ease-in-out infinite;
+}
+
+.map-stars circle:nth-child(3n) {
+  animation-delay: -1.5s;
+  animation-duration: 6.2s;
+}
+
+.map-stars circle:nth-child(3n + 1) {
+  animation-delay: -3.1s;
+  animation-duration: 5.3s;
+}
+
+/* The bright magnitude blooms. Only the ~5% of stars starField pins near
+   full opacity carry the filter — a dozen glows is atmosphere, 220 is a
+   frame-rate bill. */
+.map-stars circle.is-bright {
+  filter: drop-shadow(0 0 4px rgb(255 255 255 / 85%));
+}
+
+@keyframes star-twinkle {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(0.55);
+  }
+}
+
+/*
+ * The atmosphere, drawn by us.
+ *
+ * MapLibre's globe halo is not a style colour. It is a Rayleigh/Mie
+ * scattering shader with Earth's own coefficients compiled in
+ * (`vec3(5.5e-6, 13.0e-6, 22.4e-6)` — the reason the sky is blue), and the
+ * only thing the stylesheet can say about it is `atmosphere-blend`, a single
+ * scalar. So `horizon-color` was set to Eevee's red for a while and the limb
+ * went on rendering the same white-blue it always had; nothing was wrong with
+ * the value, the shader simply never reads it.
+ *
+ * The engine's halo is therefore turned down to a rim — real scattering
+ * physics is the right thing hugging the terminator — and the colour is put
+ * back over it here, where it can be Eevee's. One element, centred on the
+ * sphere, sized from `--globe-d`: the globe's own diameter in CSS pixels,
+ * which is `512·2^zoom/π` and needs nothing from the engine but the zoom.
+ * `MapScene` writes it on every move.
+ *
+ * `screen` so the ring adds light rather than painting over the terminator,
+ * and the stops sit tight around 50% so the glow is a limb and not a fog
+ * covering the planet.
+ */
+/*
+ * `.map-atmosphere` was here: a CSS ring drawn at 50% of a box whose diameter
+ * was written every frame from `globeDiameterPx(zoom)`.
+ *
+ * Deleted rather than retuned. Its radius was a function of ZOOM only, while
+ * the sphere MapLibre renders is a function of the viewport as well, so the
+ * two matched at one window size and parted everywhere else — putting a hard
+ * bright circle *inside* the planet. Owner: "I wouldn't mind it if it
+ * actually fit around the globe, but it doesn't." Anything that re-derives
+ * the shader's geometry in CSS will drift the same way; the engine's own limb
+ * cannot, and the reference frames show a soft limb rather than a drawn ring.
+ */
+
+.map-canvas {
+  position: absolute;
+  inset: 0;
+  /* Fades in once the engine has drawn a full frame — a direct arrival has no
+     lower-zoom tiles to scale up in the meantime, so without this the owner
+     watches an empty grid fill in. */
+  opacity: 1;
+  transition: opacity 280ms ease-out;
+}
+
+.map-canvas.is-settling {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-canvas {
+    transition: none;
+  }
+}
+
+/*
+ * MapLibre injects its own canvas. No CSS grade runs over it any more: the
+ * style JSON paints the livery directly (scarlet network on carbon, titanium
+ * ink), which is what turns a stock web map into Eevee's map. The old
+ * sepia-then-hue-rotate filter belonged to the borrowed-basemap era and is
+ * gone with it.
+ */
+.map-canvas canvas {
+  outline: none;
+}
+
+.map-canvas .maplibregl-map,
+.map-canvas .maplibregl-canvas-container {
+  background: transparent;
+}
+
+/*
+ * Drag affordance. MapLibre ships this in `maplibre-gl.css`, which the app
+ * deliberately never loads — the scene draws all of its own chrome and the
+ * stylesheet is mostly controls this surface does not use. The one rule worth
+ * having is the one that tells the owner the map takes his hand at all, which
+ * matters more now that it is the only way to reach a street name.
+ */
+.map-canvas .maplibregl-canvas-container.maplibregl-interactive,
+.map-canvas .maplibregl-canvas-container.maplibregl-interactive .maplibregl-canvas {
+  cursor: grab;
+}
+
+.map-canvas .maplibregl-canvas-container.maplibregl-interactive:active,
+.map-canvas
+  .maplibregl-canvas-container.maplibregl-interactive:active
+  .maplibregl-canvas {
+  cursor: grabbing;
+}
+
+/*
+ * Vignette + horizon glow. Sits above the tiles but below the readouts, and
+ * must never swallow pointer events meant for the map.
+ */
+.map-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(86% 98% at 50% 50%, transparent 72%, rgb(var(--m6) / 38%) 100%),
+    radial-gradient(120% 70% at 50% -10%, rgb(var(--m125) / 10%), transparent 62%);
+  pointer-events: none;
+}
+
+/* ------------------------------------------- bottom-left corner tags */
+/* The reel's tiny bracketed flags (frames 4–7): bare mono text on the
+   canvas, no panel material. The exit control is the first tag. */
+
+.map-readout {
+  position: absolute;
+  /* Bottom-LEFT: the reel's bottom-right corner belongs to the command bar
+     (`.reel-command-bar`), and cam_A.jpg shows the quiet app-truth line in
+     the left corner. */
+  bottom: 14px;
+  left: 16px;
+  z-index: 6;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: rgb(var(--eve-ink-rgb) / 72%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.map-phase {
+  color: rgb(var(--ti-bright-rgb) / 92%);
+}
+
+.map-phase.phase-arrive {
+  color: var(--semantic-complete);
+}
+
+.map-phase.phase-idle {
+  color: rgb(var(--ti-dim-rgb) / 95%);
+}
+
+.map-line {
+  overflow: hidden;
+  max-width: 44vw;
+  color: rgb(var(--ti-rgb) / 95%);
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------ place card */
+
+/*
+ * Bare text in the top-left corner, not a panel.
+ *
+ * The reference frames carry no floating card over the map — the only thing
+ * in that corner is small unhoused text (the news frame's "Market data
+ * unavailable." sits exactly there), and a bordered, blurred, drop-shadowed
+ * block is the one shape on this surface that reads as a web page rather
+ * than as an instrument. The card's CONTENT stays, provenance line included:
+ * what the map claims still has to say where it came from (H-D3). Only the
+ * housing is gone.
+ */
+.map-place-card {
+  position: absolute;
+  top: 26px;
+  left: 26px;
+  padding: 0;
+  /* Mount entrance only (transient, H-D9): slides in with the new place.
+     `backwards` fill, so a surface where animations never run still shows
+     the card at full opacity. */
+  animation: place-card-enter 480ms ease-out backwards;
+}
+
+@keyframes place-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.map-place-name {
+  color: rgb(var(--m255) / 96%);
+  /*
+   * A `font-family: var(--font-display)` line used to sit above this one, where
+   * it was pure dead code — the later declaration won and the name rendered in
+   * Exo anyway. Removed rather than promoted, because the content here is
+   * `place.name` straight out of a geocoder (MapScene.tsx), which is arbitrary
+   * text the app does not author: "Terminal 5", "Route 66", "1st Ave". The
+   * glyph face has no numerals — digits fall back to a generic sans — so any
+   * such name would render half-styled. Size is not the blocker (19px clears
+   * the 12px floor comfortably); the digits are.
+   *
+   * The Wakandan face is used everywhere the string is a fixed uppercase
+   * label we control. A geocoded place name is not one of those.
+   */
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 300;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-shadow: 0 0 18px rgb(var(--m242) / 45%);
+}
+
+.map-place-detail {
+  margin-top: 5px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+
+.map-place-coords {
+  margin-top: 7px;
+  color: rgb(var(--m255) / 68%);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+}
+
+.map-place-source {
+  margin-top: 6px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Bottom-right tag, held left of the docked ring. */
+.map-poi-count {
+  position: absolute;
+  right: 212px;
+  bottom: 14px;
+  color: rgb(var(--m255) / 45%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: lowercase;
+}
+
+/* ------------------------------------------------------------ POI markers */
+
+/*
+ * Venue pins are a readout, not a control — they carry no click behaviour. Now
+ * that the map is draggable they must not be grabbable either: a pin under the
+ * cursor that swallowed a drag or a scroll-zoom would make the surface feel
+ * intermittently stuck for no reason the owner could see.
+ */
+.map-poi {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transform: translateX(4px);
+  pointer-events: none;
+}
+
+.map-poi-dot {
+  display: block;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: 1px solid rgb(var(--m255) / 90%);
+  background: rgb(var(--m242) / 55%);
+  box-shadow:
+    0 0 10px rgb(var(--m242) / 95%),
+    inset 0 0 3px rgb(var(--m255) / 60%);
+  /* Venue marks breathe gently, staggered below. */
+  animation: poi-breathe 3.4s ease-in-out infinite;
+}
+
+.map-poi:nth-child(2n) .map-poi-dot {
+  animation-delay: -1.2s;
+}
+
+.map-poi:nth-child(3n) .map-poi-dot {
+  animation-delay: -2.3s;
+  animation-duration: 4.1s;
+}
+
+@keyframes poi-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+.map-poi-label {
+  /* Was a hardcoded #f2c894 — Apple Maps' own label amber, and the single
+     loudest tell that this surface was borrowed. Titanium at 92% keeps
+     the same legibility over dark terrain (--eve-ink is the ramp's
+     readout-safe end) without importing another vendor's palette. */
+  color: rgb(var(--eve-ink-rgb) / 92%);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  text-shadow:
+    0 0 3px rgb(var(--m25)),
+    0 1px 4px rgb(0 0 0 / 95%),
+    0 0 8px rgb(0 0 0 / 80%);
+  white-space: nowrap;
+}
+
+/*
+ * Category colour language. This was Apple's — amber for food and drink, blue
+ * for transit, white for lodging — which is a vocabulary the owner reads as
+ * "someone else's map". Re-keyed onto Eevee's own ramp, keeping the useful
+ * part of the idea (three categories stay separable at a glance) and dropping
+ * the borrowed hues:
+ *   food and drink -> --eve-hot   (the flare end; these are the warm places)
+ *   transit        -> --eve       (core scarlet; the network, like the roads)
+ *   lodging        -> --eve-ink   (the pale, quiet end)
+ * Separation here is by position along one ramp rather than by hue wheel, so
+ * the pins stay one family instead of three unrelated dots.
+ *
+ * Categories are still keyed off the same cat-* classes the component emits;
+ * nothing about which venue lands in which bucket changed.
+ */
+.map-poi.cat-restaurant .map-poi-dot,
+.map-poi.cat-cafe .map-poi-dot,
+.map-poi.cat-bar .map-poi-dot {
+  background: var(--eve-hot);
+  box-shadow: 0 0 6px rgb(0 0 0 / 70%);
+}
+
+.map-poi.cat-transport .map-poi-dot {
+  background: var(--eve);
+  box-shadow: 0 0 6px rgb(0 0 0 / 70%);
+}
+
+.map-poi.cat-hotel .map-poi-dot {
+  background: rgb(var(--eve-ink-rgb));
+  box-shadow: 0 0 6px rgb(0 0 0 / 70%);
+}
+
+/* Both category labels land on the same ink as the default label above: the
+   dot carries the category, the text only has to stay readable. */
+.map-poi.cat-transport .map-poi-label {
+  color: rgb(var(--eve-ink-rgb) / 92%);
+}
+
+.map-poi.cat-hotel .map-poi-label {
+  color: rgb(var(--eve-ink-rgb) / 92%);
+}
+
+/* ------------------------------------------------------------ engine error */
+
+.map-engine-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 16px 22px;
+  border: 1px solid rgb(var(--m249) / 26%);
+  border-radius: 3px;
+  background: rgb(var(--m17) / 86%);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.map-engine-error-title {
+  color: rgb(var(--m255) / 88%);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+}
+
+.map-engine-error-detail {
+  margin-top: 7px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-poi-dot {
+    box-shadow: none;
+    animation: none;
+  }
+
+  .map-stars svg,
+  .map-stars circle,
+  .map-place-card,
+  .map-graticule::before,
+  .map-graticule::after {
+    animation: none;
+  }
+}
+
+
+/* ------------------------------------------------------- graticule frame */
+/*
+ * Tick rulers down the edges. In the reference build these read as a survey
+ * instrument framing the terrain, and they are what stops a web map from
+ * looking like an embedded web map.
+ */
+
+.map-graticule {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.map-graticule::before,
+.map-graticule::after {
+  position: absolute;
+  content: "";
+  /* Titanium at 0.7 under a 0.55 layer lands a tick near rgb(81 82 83) over
+     the carbon — a silver hairline that reads as a machined edge ruler. The
+     marks are 1px outlines on a 26px period, so nothing washes out. */
+  opacity: 0.55;
+}
+
+/*
+ * The tick itself: a 1px hairline, one per 26px period.
+ *
+ * It had been changed to a small square cell outline on the reasoning that a
+ * machinist's rule was "the wrong instrument for this world". The reference
+ * frames settle it the other way — along their top edge is a row of short
+ * upright hairlines, and a row of little squares is visibly not that. The
+ * frames are the authority, so the hairline is back.
+ *
+ * Two tiles rather than one rotated tile, so each mark stays upright relative
+ * to its own ruler. Both are 7px across the rule's width and repeat on exactly
+ * 26px, which is what lets the crawl keyframes below translate by one period
+ * and loop seamlessly.
+ *
+ * The stroke is baked into the data URI and cannot read var() — same
+ * constraint --lattice documents in styles.css. It is --eve-ink at 0.7, far
+ * hotter than the lattice's own 0.13, because these sit under this rule's
+ * 0.55 layer opacity and a faint stroke times a faint layer is nothing.
+ *
+ * Both figures moved together on 2026-08-04. The bake was rgba(255,198,194)
+ * — a pale rose left over from before the livery, which --eve-ink itself had
+ * already moved off. With rose on the tile the layer could not be raised
+ * without painting pink down the edge, so it sat at 0.22 and the effective
+ * 0.154 put a 1px tick at about rgb(37 38 38): below the reading threshold,
+ * i.e. an edge ruler nobody could see.
+ * Keep the two in step by hand if the ink ever moves.
+ */
+
+/* Vertical ruler down the left edge. Crawls one cell period per minute —
+   surveying instruments sweep; they do not freeze. Each ruler is drawn one
+   period long past its box so the translate loop never shows a gap. */
+.map-graticule::before {
+  top: -26px;
+  bottom: 0;
+  left: 14px;
+  width: 7px;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%227%22%20height%3D%2226%22%20viewBox%3D%220%200%207%2026%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22rgba%28198%2C200%2C203%2C0.7%29%22%20d%3D%22M0.5%2013.5H6.5%22%2F%3E%3C%2Fsvg%3E")
+    repeat-y 0 0 / 7px 26px;
+  animation: ruler-crawl-y 60s linear infinite;
+}
+
+/* Horizontal ruler along the top edge. */
+.map-graticule::after {
+  top: 14px;
+  right: 0;
+  left: -26px;
+  height: 7px;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2226%22%20height%3D%227%22%20viewBox%3D%220%200%2026%207%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22rgba%28198%2C200%2C203%2C0.7%29%22%20d%3D%22M13.5%200.5V6.5%22%2F%3E%3C%2Fsvg%3E")
+    repeat-x 0 0 / 26px 7px;
+  animation: ruler-crawl-x 60s linear infinite;
+}
+
+@keyframes ruler-crawl-y {
+  to {
+    transform: translateY(26px);
+  }
+}
+
+@keyframes ruler-crawl-x {
+  to {
+    transform: translateX(26px);
+  }
+}
+
+/* Faint survey cell lattice over the terrain, well under the labels. This was
+   46px graph paper; graph paper is the one texture that reads as "embedded web
+   map", which is exactly what the rest of this file exists to defeat. It now
+   carries --lattice at 84px × 150px — the identical declaration .scene-wash
+   uses — so the map's ground plane and the shell's are literally the same
+   surface at the same scale, not two grids that merely rhyme.
+   Opacity stays 0.8: the tile's own stroke is already alpha 0.13, so this
+   layer is far quieter than the number suggests, and the native-framed
+   override below still halves it over Apple's cartography. */
+.map-grid {
+  position: absolute;
+  inset: 0;
+  /* The reel's grid is plainly visible OVER the cartography (map_labels.jpg,
+     both of Connor's UK/NY frames): at the shared 10% ink it vanished
+     against the lit road web, so the map's copy carries its own stronger
+     rule at the same 46px pitch. */
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      rgb(var(--ti-rgb) / 17%) 0 1px,
+      transparent 1px var(--grid-cell)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      rgb(var(--ti-rgb) / 17%) 0 1px,
+      transparent 1px var(--grid-cell)
+    );
+  pointer-events: none;
+}
+
+/* The reel's top bracket: a hairline that dips into a centred notch. */
+.map-notch {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  z-index: 5;
+  width: min(460px, 36vw);
+  height: 14px;
+  overflow: visible;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.map-notch path {
+  fill: none;
+  stroke: var(--frame-ink);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ------------------------------------------------------------ scene orb */
+
+/* The same ring every surface docks bottom-right (reel frames 4–7):
+   identical geometry to the news orb so the scenes read as one machine. */
+.map-orb {
+  position: absolute;
+  right: 20px;
+  bottom: 24px;
+  z-index: 6;
+  /* Grew with every other orb (owner, 2026-07-28) — ring parity holds. */
+  width: 174px;
+  height: 174px;
+  border-radius: 50%;
+  /* A soft dark fade only — the ring's interior reads open while map
+     labels underneath stay quiet. */
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgb(var(--m10) / 78%) 40%,
+    rgb(var(--m10) / 40%) 62%,
+    transparent 76%
+  );
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------ exit control */
+/* The reel's "[ > exit ]" tag — first flag in the bottom-left cluster. */
+
+.map-exit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(var(--m255) / 70%);
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.map-exit:hover,
+.map-exit:focus-visible {
+  color: rgb(var(--m255) / 95%);
+  outline: none;
+  text-shadow: 0 0 10px rgb(var(--m255) / 60%);
+}
+
+/* ------------------------------------------------- native pane chrome mode */
+/*
+ * The real Apple MapKit pane renders BENEATH the transparent webview
+ * (owner direction: "a replica of Apple Maps' information and cartography
+ * and fonts. Only... darker" — the darkening is a Core Image grade on the
+ * pane itself, native_map.rs). The scene here is pure chrome over it: the
+ * canvas never boots, the backdrop goes clear, and the grid, notch, scrim
+ * vignette, tags and ring draw over Apple's map.
+ */
+
+.map-scene.is-native-framed {
+  background: transparent;
+}
+
+.map-scene.is-native-framed .map-canvas,
+.map-scene.is-native-framed .map-poi,
+.map-scene.is-native-framed .map-poi-count {
+  display: none;
+}
+
+.map-scene.is-native-framed .map-grid {
+  opacity: 0.5;
+}
+
+/*
+ * Stars over the native pane. The pane composites beneath the whole
+ * webview, so the DOM sky sits ON TOP of Apple's planet rather than
+ * behind it — a keep-out hole in the middle stops bright stars landing on
+ * the planet's face. Generous and feathered on purpose: this is a
+ * keep-out, not a fitted ring, so MapKit drawing the globe a little
+ * smaller than the hole is invisible (the fitted-ring version of this
+ * idea was `.map-atmosphere`, removed for drifting — see MapScene).
+ * Opacity starts at 0 and is driven by the altitude poll; the inline
+ * style MapScene writes overrides this the moment the pane answers.
+ */
+.map-scene.is-native-framed .map-stars {
+  opacity: 0;
+  mask-image: radial-gradient(
+    circle at 50% 50%,
+    transparent 0 34vmin,
+    #000 46vmin
+  );
+}
+
+/* ------------------------------------------------------------ event pins */
+
+/*
+ * Marks for "where did this happen" — sparse and precise, and deliberately
+ * nothing like the dense OSM pin set. The ring is the honesty rule drawn:
+ * every coordinate came from a place-name lookup, so the mark covers an area
+ * instead of needling a spot the data never resolved. Its diameter grows with
+ * how vague the lookup was.
+ *
+ * Pointer-transparent for the same reason the venue pins are: a mark under
+ * the cursor that swallowed a drag would make the surface feel stuck.
+ */
+.map-pin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.map-pin-mark {
+  display: flex;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(var(--m255) / 85%);
+  border-radius: 50%;
+  background: rgb(var(--m30) / 55%);
+  box-shadow:
+    0 0 0 1px rgb(var(--m11) / 80%),
+    0 0 12px rgb(var(--m242) / 45%);
+  color: rgb(var(--m255) / 92%);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+/* Vaguer lookup, wider ring — the mark says how much ground it is claiming. */
+.map-pin.precision-region .map-pin-mark {
+  width: 34px;
+  height: 34px;
+  border-style: dashed;
+}
+
+.map-pin.precision-country .map-pin-mark {
+  width: 48px;
+  height: 48px;
+  border-style: dashed;
+  border-color: rgb(var(--m255) / 55%);
+}
+
+.map-pin-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.map-pin-title {
+  /* Same swap as .map-poi-label: Apple's #f2c894 out, Eevee's readout ink in.
+     Event pins and venue pins must speak in one voice or the map looks like
+     two overlays fighting. */
+  color: rgb(var(--eve-ink-rgb) / 92%);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  text-shadow:
+    0 0 3px rgb(var(--m25)),
+    0 1px 4px rgb(0 0 0 / 95%);
+  white-space: nowrap;
+}
+
+.map-pin-time {
+  color: rgb(var(--m255) / 70%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 95%);
+  white-space: nowrap;
+}
+
+.map-pin-count {
+  position: absolute;
+  right: 212px;
+  bottom: 28px;
+  color: rgb(var(--m255) / 45%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: lowercase;
+}
+
+/* Beats of the traverse, so the readout names the move as it happens. */
+.map-phase.phase-ascend,
+.map-phase.phase-rotate,
+.map-phase.phase-descend {
+  color: rgb(var(--m255) / 80%);
+}

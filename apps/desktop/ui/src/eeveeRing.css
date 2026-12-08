@@ -1,0 +1,973 @@
+/*
+ * THE ONE EEVEE RING — the single orb used on every surface.
+ *
+ * Built to the owner's own reference photograph (the JARVIS orb), picked from
+ * a sheet of six as "Faithful", then extended on his direction: "you see how
+ * in the reference image there was a glow in the background as well? I want
+ * that too. And I want those lines to swirl around the main orb."
+ *
+ * Five layers, back to front:
+ *
+ *   THE TICKS     sparse cardinal and diagonal reticle marks outside the
+ *                 sweeps, and the only part of the orb that never moves.
+ *   THE ROOM      a wide soft bloom thrown well outside the orb — the light
+ *                 it casts on the surface behind it, and most of what the
+ *                 reference actually is.
+ *   THE HALO      light sitting directly behind the ring, so the circle
+ *                 reads as a lit filament rather than a drawn line.
+ *   THE SWEEPS    three arcs at three radii, each a soft azure body with a
+ *                 hard bright stroke on the same path, each swirling on its
+ *                 own clock and direction.
+ *   THE RING      one crisp near-white circle at r=30, with the wordmark
+ *                 inside.
+ *
+ * Re-measured 2026-08-06 against `docs/reel-reference/frames/orb_ring.jpg`
+ * (the 4× upscale) on the 1:1-replica instruction. The bloom came out of that
+ * pass UNCHANGED — it was already the reference azure, and the two gradients
+ * below are still the ones that were tuned by hand. What changed is
+ * everything HARD sitting on top of it: the ring stroke's colour, the sweep
+ * geometry and weight, the sweep rates, and the tick clusters, which did not
+ * exist. Every number added in that pass is a measurement off that frame
+ * against a fitted ring circle of R = 269.24px, and is written as a fraction
+ * of the ring radius next to the rule that uses it.
+ *
+ * History worth keeping, because two passes were spent relearning it: the
+ * glow is NOT what made the previous orb ugly and must not be stripped again.
+ * What broke it was the sweeps being dashed `<circle>`s carrying
+ * `pathLength`, which WebKit ignores — the dash measured against the real
+ * circumference and one intended crescent rendered as three scattered
+ * fragments. Every arc here is explicit path geometry for that reason.
+ *
+ * Hairlines are `non-scaling-stroke`, so a 152px docked ring and a 330px hub
+ * ring carry identical hairline weight. Masses — the glow bodies and the two
+ * thick sweeps — scale with the box, because their widths were measured as a
+ * fraction of the ring's DIAMETER and a fixed px cannot hold a fraction at
+ * two sizes.
+ */
+
+.eevee-ring {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  flex: none;
+  border-radius: 50%;
+  /* Size container, so the wordmark scales WITH the ring — proportional on
+     every surface rather than a fixed px that reads tiny on the big orb. */
+  container-type: size;
+  /* How lit the orb is, as one number the states drive and every glow layer
+     multiplies by. Keeping it in one place is what stops "she is thinking"
+     having to restate four separate opacities. */
+  --orb-lum: 1;
+  /*
+   * THE HARD EDGE, as one colour the states drive.
+   *
+   * #CFFFF5 — near-white with a faint cyan-green cast. Measured, not chosen:
+   * on `orb_ring.jpg` the ring's peak pixel reads rgb(194–213, 255, 255)
+   * right round the circle. Green and blue clip because the azure bloom is
+   * behind it, but the red channel does not clip, and a red of ~200 against
+   * saturated green and blue is a cyan-white line, not a white one. The ring
+   * was `--ring-stroke` (flat white) and did not read as the reference's hard
+   * edge; the cast is a large part of why the reference's does.
+   *
+   * It is a local property rather than a token because `--ring-stroke` lives
+   * in styles.css and this file does not own it. The cost of that is the
+   * sleep-scope rule further down, which has to restate the dim by hand.
+   */
+  --ring-edge: rgb(248 253 255 / 98%);
+  /*
+   * The orb is a DARK OBJECT on every theme — the obsidian disc floating
+   * on paper is the whole point of it (owner's white+blue direction,
+   * 2026-08-06 night). Everything inside or on it is therefore pinned
+   * light, literally, so the paper theme's ink ladder cannot reach in:
+   * the wordmark, the sweep arcs and the reticle stay white-on-dark.
+   */
+  --ring-mark: rgb(255 255 255 / 97%);
+  --ring-mark-off: rgb(255 255 255 / 40%);
+  --ring-stroke-off: rgb(255 255 255 / 26%);
+  --ring-stroke-active: rgb(255 255 255 / 98%);
+}
+
+.eevee-tick {
+  fill: rgb(30 44 66);
+}
+
+/* ───────────────────────────────────────────────────────────── the room */
+/*
+ * The background glow (owner, 2026-08-04). Deliberately huge and weak: it is
+ * light falling on the surface behind the orb, not a second object. It sits
+ * at z-index -2, behind even the halo.
+ *
+ * `closest-side` so the gradient is measured against the pseudo-element's own
+ * box rather than its diagonal — otherwise the falloff lands off-screen and
+ * the whole thing reads as a flat wash.
+ */
+.eevee-ring::after {
+  position: absolute;
+  /*
+   * -45%, not -70%. The pool's outer extent is most of what makes the orb
+   * read big: at -70% this element is 2.4x the orb's width and the haze was
+   * still visible a full orb-width out, so the object occupied far more of
+   * the screen than the mark did. In the reference the glow is spent by
+   * about 1.6 ring-radii. At -45% this element is 1.9x the orb, its
+   * closest-side radius is 0.95 orb-widths, and the ring (r=30 of a 100 box,
+   * i.e. 0.30 orb-widths) therefore lands at 0.30/0.95 = ~32% of the
+   * gradient — which is where the stops below are placed.
+   */
+  inset: -45%;
+  z-index: -2;
+  border-radius: 50%;
+  /*
+   * THE BAND.
+   *
+   * Read outward, the reference orb is: a black core, one white hairline,
+   * then light — a tube of saturated blue sitting OUTSIDE the stroke with a
+   * readable inner edge and a readable outer edge. Not a bloom the ring is
+   * buried in, and not a pale one. Three things follow from that, and each
+   * of them was got wrong once:
+   *
+   *   THE BAND IS OUTSIDE THE STROKE. The ring lands at ~32% of this
+   *   gradient (see the inset arithmetic above). Centring the crest on it
+   *   paints opaque blue over the one white line in the picture and the mark
+   *   stops reading as a ring at all. So this holds at nothing until 30%,
+   *   climbs across the stroke, and peaks a half ring-radius clear of it.
+   *
+   *   IT STAYS BLUE. The crest was `--eve-glow` — the azure lifted 45%
+   *   toward white — and that desaturates exactly where the reference is
+   *   most saturated: the brightest pixel of its band is still unmistakably
+   *   blue, near rgb(45 140 250). The body is therefore `--eve-core` carried
+   *   near-opaque, and the lighter mix survives only as the one lick at 36%.
+   *   Alpha walks a colour toward the BACKGROUND, never past itself, so a
+   *   half-strength pale blue over near-black can only ever be a grey-blue —
+   *   which is precisely what this layer used to render. The fix is level,
+   *   not hue.
+   *
+   *   IT IS TIGHT. An earlier tail ran to 66%, i.e. 2.1 ring-radii out, and
+   *   read as weather around the orb rather than as an object. In the
+   *   reference the light is spent by about 1.8 ring-radii, with the ground
+   *   grid legible again beyond it.
+   *
+   * One standing warning, which cost a pass: judge this layer only in a LIT
+   * state (`mode-idle` or better). Offline multiplies `--orb-lum` to 0 and
+   * every glow here goes with it, so an offline screenshot will always argue
+   * for levels that flood the canvas once she wakes.
+   */
+  background: radial-gradient(
+    circle closest-side,
+    transparent 0%,
+    rgb(var(--eve-core-rgb) / 2%) 27%,
+    rgb(var(--eve-core-rgb) / 20%) 31.5%,
+    rgb(var(--eve-core-rgb) / 90%) 34%,
+    rgb(var(--eve-glow-rgb) / 96%) 36%,
+    rgb(var(--eve-core-rgb) / 85%) 39%,
+    rgb(var(--eve-core-rgb) / 50%) 44%,
+    rgb(var(--eve-core-rgb) / 20%) 49%,
+    rgb(var(--eve-core-rgb) / 5%) 54%,
+    transparent 60%
+  );
+  opacity: calc(var(--orb-lum) * var(--lift));
+  content: "";
+  pointer-events: none;
+  transition: opacity 700ms ease;
+  transform-origin: 50% 50%;
+  animation: eevee-room-breathe 6.8s ease-in-out -1.1s infinite;
+  will-change: opacity, transform;
+}
+
+@keyframes eevee-room-breathe {
+  0%,
+  100% {
+    opacity: calc(var(--orb-lum) * var(--lift) * 0.76);
+    transform: scale(0.965);
+  }
+
+  48% {
+    opacity: calc(var(--orb-lum) * var(--lift));
+    transform: scale(1.025);
+  }
+}
+
+/* ───────────────────────────────────────────────────────────── the halo */
+/*
+ * The tight scarlet ridge sitting on the ring's own radius. The ring is at
+ * r=30 of a 100 box, i.e. 60% of the half-width; with this element inset -6%
+ * its half-width is 53 units, so the ring falls at ~57% and the stops are
+ * placed around that. Move `r` in the markup and these move with it.
+ */
+.eevee-ring::before {
+  position: absolute;
+  inset: -6%;
+  z-index: -1;
+  border-radius: 50%;
+  /* The mid-body of the light — between the room's broad falloff and the
+     halo's crest. Raised from 11%, where it was doing nothing the eye could
+     find, but held at nothing INSIDE the ring: the ring falls at 57% here
+     (30/53 half-widths), and anything carried below that stop is blue laid
+     over the black core, which the reference does not have. */
+  background: radial-gradient(
+    circle closest-side,
+    transparent 0%,
+    transparent 46%,
+    rgb(var(--eve-core-rgb) / 10%) 55%,
+    rgb(var(--eve-core-rgb) / 34%) 62%,
+    rgb(var(--eve-core-rgb) / 22%) 72%,
+    rgb(var(--eve-core-rgb) / 9%) 84%,
+    transparent 96%
+  );
+  opacity: calc(var(--orb-lum) * var(--lift));
+  content: "";
+  pointer-events: none;
+  transition: opacity 700ms ease;
+  transform-origin: 50% 50%;
+  animation: eevee-band-breathe 4.9s ease-in-out -2.2s infinite;
+  will-change: opacity, transform;
+}
+
+@keyframes eevee-band-breathe {
+  0%,
+  100% {
+    opacity: calc(var(--orb-lum) * var(--lift) * 0.82);
+    transform: scale(0.985);
+  }
+
+  52% {
+    opacity: calc(var(--orb-lum) * var(--lift));
+    transform: scale(1.018);
+  }
+}
+
+/* ────────────────────────────────────────────────────────── the sweeps */
+
+.eevee-ring-orbit {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  /*
+   * The lead sweep's period; the other two derive from it, so a state
+   * override is one line and the three keep their relationship.
+   *
+   * 11s, down from 34s (2026-08-06). REEL-SPEC.md §2.4, off the reel's own
+   * frame cadence: "Full revolution is slow: on the order of 8–12s for the
+   * bright arc." 34s was a guess made before the reels were available and it
+   * put the orb an order of magnitude off the thing it is copying — at that
+   * rate the sweeps are ambient haze rather than an instrument turning.
+   *
+   * This is the single most behaviour-visible number in the file: it makes
+   * every orb on every surface move about three times faster than it did.
+   * The state ladder below still runs slowest-when-resting → fastest-when-
+   * thinking (H-D59: rate is the primary state signal, so brightness does
+   * not have to carry it), it is just compressed into the reference's band.
+   */
+  --arc-spin: 12.5s;
+  --arc-opacity: 1;
+  opacity: var(--arc-opacity);
+  transition: opacity 700ms ease;
+}
+
+/*
+ * THE SWIRL (owner: "I want those lines to swirl around the main orb").
+ *
+ * Three groups, three rates, two directions. One group carrying all three
+ * arcs would read as a wheel; independent clocks read as weather moving past
+ * the orb — and the reel is explicit that the differing rates are what stop
+ * it reading as a loading spinner.
+ *
+ * Transform-only on promoted layers — no blur radius, stroke width or filter
+ * is ever animated. That rule was learned expensively: driving a drop-shadow
+ * radius off the voice meter re-rasters the layer at 50Hz and defeats the
+ * cached texture `will-change` exists to set up.
+ *
+ * The ratios (1.55 ccw, 0.64 cw) are kept from the hand-tuned pass — they are
+ * what makes the three read as independent — and only the base moved.
+ */
+.eevee-swirl {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+/* The thick white arc hugging the ring — the reference's brightest object. */
+.eevee-swirl-lead {
+  animation: eevee-swirl-cw var(--arc-spin) linear -3.2s infinite;
+}
+
+/* The thin azure thread, further out and running the other way. */
+.eevee-swirl-thread {
+  animation: eevee-swirl-ccw calc(var(--arc-spin) * 1.72) linear -8.1s infinite;
+}
+
+/* The second thick white arc, furthest out and shortest. */
+.eevee-swirl-far {
+  animation: eevee-swirl-cw calc(var(--arc-spin) * 0.82) linear -5.4s infinite;
+}
+
+@keyframes eevee-swirl-cw {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes eevee-swirl-ccw {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eevee-swirl {
+    animation: none;
+  }
+}
+
+.eevee-arc {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke 600ms ease;
+}
+
+/*
+ * The soft body of a crescent. A real blur, not a drop-shadow: the reference
+ * shows a broad band of light with the hard edge running through it, and a
+ * shadow around a thin stroke gives a halo instead of a body.
+ *
+ * NOT `vector-effect: non-scaling-stroke` — this one scales with the box on
+ * purpose, so the soft body stays proportional to the orb while the hard edge
+ * above it keeps its exact hairline weight at every size.
+ */
+.eevee-arc-glow {
+  stroke: var(--arc-stroke-heavy);
+  /* Blur in CONTAINER units, not px. `.eevee-ring` is a size container, so
+     1cqw is 1% of the orb's own width — the softness then scales with the
+     orb instead of being a fixed 2px that reads diffuse at 152px and like a
+     neon tube at 330px. The px line is the fallback for engines without
+     container units. */
+  filter: blur(11px);
+  filter: blur(4.2cqw);
+  opacity: 0.5;
+}
+
+/*
+ * THE SWEEP MASS — the two thick bright-white arcs with rounded caps.
+ *
+ * Measured off `orb_ring.jpg`: the arc hugging the ring is 0.053 R wide and
+ * the far one 0.069 R, both peaking at pure white (min channel ≥ 248, i.e.
+ * clipped). They are the brightest objects in the frame and ours had nothing
+ * like them — the old edges were 1.25px hairlines, which is why the reel
+ * reads as an instrument and our orb read as a hoop with wisps.
+ *
+ * Deliberately NOT `non-scaling-stroke`, and that is a departure from the
+ * hairline rule this file otherwise keeps. The reason is arithmetic: the
+ * width was measured as a fraction of the ring's DIAMETER (2.7% and 3.5%),
+ * and a fixed px width cannot be 2.7% of both a 91px ring and a 198px one. A
+ * mass scales; a hairline does not. `.eevee-arc-glow` has always made exactly
+ * this split for the same reason.
+ *
+ * White at 96% rather than 100%: the reference's white is a camera-clipped
+ * white sitting in blue light, and a hair of the bloom reads through it.
+ */
+.eevee-arc-sweep {
+  /* Literal white: the sweeps ride the blue band of a dark object and must
+     not follow the paper theme's ink ladder. */
+  stroke: var(--arc-sweep-ink, rgb(255 255 255 / 96%));
+  animation: eevee-sweep-shimmer 4.6s ease-in-out -1.4s infinite;
+}
+
+/*
+ * THE THREAD — the thin azure arc at 1.365 R.
+ *
+ * Sampled off the frame at rgb(128 182 250) along its whole length, which is
+ * `--eve-glow-rgb` to within camera noise: the azure lifted toward the flare.
+ *
+ * Scales with the box like the two masses, and for the same reason: measured,
+ * it is 1.36% of the ring's diameter — 1.2px on the docked orb, 2.7px on the
+ * hub. Pinned as a 0.8px non-scaling hairline it vanished on the hub orb,
+ * which is where the reference shows it most plainly, and that was tried here
+ * first. `non-scaling-stroke` now survives on exactly one thing in this file,
+ * the ring hairline, because the ring hairline is the only stroke the
+ * reference actually holds at a constant sub-pixel-ish weight.
+ */
+.eevee-arc-thread {
+  stroke: var(--arc-thread-ink, rgb(var(--eve-glow-rgb) / 94%));
+  animation: eevee-thread-shimmer 5.8s ease-in-out -3.7s infinite;
+}
+
+@keyframes eevee-sweep-shimmer {
+  0%,
+  100% { opacity: 0.76; }
+  46% { opacity: 1; }
+}
+
+@keyframes eevee-thread-shimmer {
+  0%,
+  100% { opacity: 0.58; }
+  56% { opacity: 0.96; }
+}
+
+/* ───────────────────────────────────────────────────────────── the ring */
+
+/* The scarlet directly behind the circle. Blurred so the ring sits in light
+   rather than being outlined by it. */
+.eevee-ring-svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+/*
+ * The well: the dark disc the ring encloses.
+ *
+ * Evidence for it is in the reference frame itself — the background grid runs
+ * everywhere on that screen EXCEPT inside the circle, and the interior sits a
+ * shade darker than the field around it. Both are only true if the circle is
+ * filled. Ours was empty, so the grid ran straight through the mark and the
+ * orb read as a wire hoop rather than as an object.
+ *
+ * Black at 62% rather than a flat colour: it deepens whatever it is over, so
+ * the well works the same on the sentinel's canvas and over the map's
+ * cartography without either needing its own rule.
+ */
+.eevee-ring-well {
+  /* Deepened with the light (62% → 80%). The room's crest now runs at three
+     times its old level, and a 62% well let enough of it through that the
+     interior lifted to a lit navy. The reference interior is the darkest
+     area on the screen — darker than the canvas outside the orb — which is
+     the contrast the ring is actually read against. */
+  fill: rgb(0 0 0 / 80%);
+}
+
+.eevee-ring-halo {
+  fill: none;
+  /*
+   * The light the circle sits in — and it must stay LIGHT, not a second
+   * ring. Widened to 3.4 at a 2.7cqw blur it stopped being a glow and became
+   * an opaque band welded to the stroke, which reads as one fat ring instead
+   * of a fine one. The reference is the opposite arrangement: a hairline,
+   * inside a bloom so soft it has no edge of its own. So the body is narrow
+   * and the blur is wide — the reverse of what makes a neon tube.
+   */
+  stroke: rgb(var(--eve-glow-rgb));
+  stroke-width: 1.9;
+  filter: blur(11px);
+  filter: blur(4.6cqw);
+  /* The crest that makes the hairline read as a lit filament rather than a
+     drawn line. It blurs both ways off the stroke, so it is the one layer
+     that can put blue back over the black core the band above it was moved
+     out of — held at 0.7 the inward lick is the same trace the reference
+     has, and the white line still wins. */
+  opacity: 0.7;
+  transition: opacity 600ms ease;
+  animation: eevee-halo-breathe 4.2s ease-in-out -0.8s infinite;
+}
+
+@keyframes eevee-halo-breathe {
+  0%,
+  100% { opacity: 0.52; }
+  50% { opacity: 0.78; }
+}
+
+/*
+ * The mark itself. Thin, hard, and near-white.
+ *
+ * Corrects an earlier note that called the ring "the one achromatic element".
+ * It is not: measured on `orb_ring.jpg` its peak sits at rgb(~200, 255, 255)
+ * all the way round, a cyan-white, and that faint green cast is what lets it
+ * separate from the azure it is buried in. `--ring-edge` carries it — see the
+ * declaration on `.eevee-ring`.
+ */
+.eevee-ring-circle {
+  fill: none;
+  stroke: var(--ring-edge);
+  /* Thin, and still thin after re-measuring. The reference's hard core is
+     ~2.5px of a 538px ring diameter at 4× upscale — 0.46% — which is what a
+     1px non-scaling hairline comes to on the 330px hub orb. The circle is the
+     finest mark in the picture and everything around it is soft, which is
+     exactly what makes it read as a filament. Widening it to hold its own
+     against the halo was the wrong fix — the halo was what needed softening,
+     and the cast above is what it actually needed. */
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 600ms ease;
+}
+
+/* ────────────────────────────────────────────────────────────── the ticks */
+/*
+ * The fixed reticle: one cardinal hairline and a pair of short diagonal marks
+ * in each quadrant, as shown in IMG_2040/2041. Geometry is documented beside
+ * `TICKS` in EeveeRing.tsx.
+ *
+ * `overflow: visible` is load-bearing so the diagonal pairs remain intact at
+ * the edge of the orbit field without requiring any surface-specific copy.
+ *
+ * They are NOT in `.eevee-ring-orbit` and NOT in `.eevee-ring-svg`: they must
+ * neither turn with the sweeps nor swell with his voice. Cardinal means
+ * fixed, and the sweeps only read as turning because something does not.
+ */
+.eevee-ring-ticks {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  opacity: var(--tick-opacity, 1);
+  transition: opacity 700ms ease;
+}
+
+/*
+ * White. Each mark carries its own opacity from the reference measurement,
+ * leaving the reticle readable but quieter than the rotating sweep arcs.
+ *
+ * Not multiplied by `--orb-lum` or `--lift`. The reticle is chrome rather
+ * than light she casts, so connection-state dimming must not erase it.
+ */
+.eevee-tick {
+  fill: rgb(var(--m255));
+}
+
+/*
+ * The idle frames are the contract for the orb's furniture: the sparse
+ * reticle above and the motes, nothing else. The boot frame's barcode
+ * clusters were tried on 2026-08-06 and rejected by the owner the same
+ * day ("all this extra stuff around the orb").
+ */
+
+/*
+ * The IDLE sweeps are the reference's thin ones (frames 10/11): the white
+ * arc there is ~0.03R against the boot frame's 0.053R, so the resting
+ * orb slims its arcs and quiets their bodies. Active states restore the
+ * full weight via the presentation attribute (no override here).
+ */
+.mode-idle .eevee-swirl-lead .eevee-arc-sweep,
+.is-idle .eevee-swirl-lead .eevee-arc-sweep {
+  stroke-width: 1;
+}
+
+.mode-idle .eevee-swirl-far .eevee-arc-sweep,
+.is-idle .eevee-swirl-far .eevee-arc-sweep {
+  stroke-width: 1.25;
+}
+
+.mode-idle .eevee-arc-glow,
+.is-idle .eevee-arc-glow {
+  opacity: 0.34;
+}
+
+/* ───────────────────────────────────────────────────────────── the debris */
+/*
+ * Specks thrown off the crescents. Sizes are in container units so a docked
+ * orb and a hub orb throw proportionally the same debris; `--mote-turn`
+ * orients each streak along its own radius. They drift and fade on their own
+ * staggered clocks — transform and opacity only.
+ */
+
+.eevee-ring-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.eevee-mote {
+  position: absolute;
+  width: 0.7cqw;
+  height: 0.7cqw;
+  border-radius: 50%;
+  background: rgb(var(--eve-hot-rgb) / 80%);
+  opacity: 0;
+  animation: eevee-mote-drift var(--mote-duration, 7s) ease-in-out infinite;
+  animation-delay: var(--mote-delay, 0s);
+  will-change: opacity, transform;
+}
+
+/* The elongated ones: same mark, stretched along the radius it sits on. */
+.eevee-mote.is-streak {
+  width: 2.6cqw;
+  height: 0.5cqw;
+  border-radius: 0.25cqw;
+  background: rgb(var(--eve-hot-rgb) / 72%);
+  transform-origin: center;
+}
+
+@keyframes eevee-mote-drift {
+  0%,
+  100% {
+    opacity: 0.04;
+    transform: rotate(var(--mote-turn, 0deg)) translateX(0) scale(0.64);
+  }
+
+  28% {
+    opacity: var(--mote-alpha-mid, 0.46);
+  }
+
+  54% {
+    opacity: var(--mote-alpha, 0.75);
+    transform: rotate(var(--mote-turn, 0deg)) translateX(var(--mote-drift, 1.4cqw)) scale(var(--mote-scale, 1));
+  }
+
+  78% {
+    opacity: 0.14;
+    transform: rotate(var(--mote-turn, 0deg)) translateX(var(--mote-drift-far, 1.7cqw)) scale(0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eevee-mote {
+    opacity: 0.48;
+    transform: rotate(var(--mote-turn, 0deg));
+    animation: none;
+  }
+
+  .eevee-ring::before,
+  .eevee-ring::after,
+  .eevee-ring-halo,
+  .eevee-arc-sweep,
+  .eevee-arc-thread {
+    animation: none;
+  }
+
+  .eevee-ring::before,
+  .eevee-ring::after {
+    transform: none;
+  }
+}
+
+/* The reference keeps the particle field visible even when the local runtime
+   is unavailable; connection state must not turn the central mark into a
+   different object. Explicit mute is the only state that still quiets it. */
+.eevee-ring.is-muted .eevee-ring-motes {
+  display: none;
+}
+
+/* ───────────────────────────────────────────────────────── the wordmark */
+/*
+ * Enclosed by the ring, set the way the reference sets it: thin, wide-tracked
+ * and quiet, so the light around it is what carries the object.
+ *
+ * The px line is the fallback for engines without container units; spacing is
+ * em-based so it scales in step. `text-indent` compensates for the trailing
+ * letter-space, which would otherwise push the word left of centre by half a
+ * track.
+ */
+.eevee-ring-mark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ring-mark);
+  /*
+   * Exo, not "Eevee Mark" — and the reason is mechanical rather than
+   * aesthetic. `EeveeMark.woff2` is a STATIC instance, cut from Exo at
+   * wght=250 by fonttools; its @font-face advertises `100 900` but there is
+   * no axis behind it, so `font-weight` on this rule did nothing at all and
+   * the wordmark was stuck at hairline whatever it asked for. Measured: the
+   * word renders to 425.7px at 100px in that face at 250, 500 AND 700.
+   *
+   * The mark exists for exactly one glyph — the crossbar-less Λ that H-D28
+   * rebuilt for the capital A — and "EEVEE" does not contain an A. No call
+   * site passes a different `label`, so nothing here loses that glyph. If a
+   * surface ever does want a label with an A in it, it wants "Eevee Mark"
+   * back with it, and at 250.
+   *
+   * The values are measured off the reference frame: the wordmark there is a
+   * solid, legible white word — medium weight, moderately tracked — spanning
+   * ~58% of the ring's diameter. Ours was hairline and set at .26em, which
+   * read as five separated letters rather than as a name. At .16em "EEVEE"
+   * measures 3.79em wide, so 9.2cqw against a ring of 60cqw diameter lands
+   * on that 58%.
+   */
+  /* Family, weight and tracking come from the shared mark tokens — see
+     `--mark-font` in styles.css. They are not restated here, because they
+     were restated here once and the sleep face's copy drifted off them. */
+  font-family: var(--mark-font);
+  font-size: 12px;
+  /* 8.2cqw: at .3em tracking "EEVEE" sets ~4.6em wide, and 8.2cqw × 4.6
+     lands on the reference's ~63% of the ring diameter (orb_ring.jpg:
+     JARVIS spans 340px of a 538px ring). */
+  font-size: 8.2cqw;
+  font-weight: var(--mark-weight);
+  letter-spacing: var(--mark-tracking);
+  text-indent: var(--mark-tracking);
+  /* The face is pinned at 250 and cannot be bolded — the stroke is the heft.
+     `currentColor` so it tracks every state the mark's colour goes through
+     (idle white, attention amber, fault red, offline dim) instead of pinning
+     an outline colour that would fight three of them. */
+  -webkit-text-stroke: var(--mark-stroke) currentColor;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color 800ms ease;
+}
+
+/* ──────────────────────────────────────────────────────────── voice pulse */
+/*
+ * While the owner is talking (the shell carries [data-hearing]; App writes
+ * `--voice-level` from the microphone's 30Hz RMS meter), the ring breathes
+ * with his voice — the geometry swells a few percent. Transform only. The
+ * wordmark deliberately does not scale: the ring moves around a steady name.
+ */
+
+.eevee-ring-svg {
+  transform-origin: 50% 50%;
+  transition: transform 90ms linear;
+}
+
+.eevee-shell[data-hearing="true"] .eevee-ring-svg {
+  transform: scale(calc(1 + var(--voice-level, 0) * 0.05));
+  will-change: transform;
+}
+
+/* The crescents answer in brightness rather than size — they are readings,
+   and readings do not change scale. Riding `.eevee-swirl` rather than the
+   orbit means this multiplies with the orbit's state opacity instead of
+   overriding it, so offline and muted stay dim while he is talking. */
+.eevee-shell[data-hearing="true"] .eevee-swirl {
+  opacity: calc(0.72 + var(--voice-level, 0) * 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eevee-shell[data-hearing="true"] .eevee-ring-svg {
+    transform: none;
+  }
+
+  .eevee-shell[data-hearing="true"] .eevee-swirl {
+    opacity: 1;
+  }
+}
+
+/* ─────────────────────────────────────────────────────── state colouring */
+/*
+ * State reads in the swirl's RATE first and its brightness second, so the orb
+ * still reads correctly for anyone who cannot separate scarlet from titanium.
+ * Ancestors carry the state class; the ring is identical on every surface.
+ */
+
+/*
+ * The orb is lit WHEN SHE IS TALKING and dims when she is not (owner,
+ * 2026-08-06 night: "It lights up when it's talking, dims when it's not").
+ * Rest is a quiet ember; speech brings the light up. Rate still carries
+ * state for anyone who cannot read brightness.
+ */
+.mode-idle .eevee-ring,
+.is-idle .eevee-ring {
+  --orb-lum: 0.5;
+}
+
+/*
+ * 12s, from 46s. The whole ladder was rescaled into the reference's 8–12s
+ * band (see `--arc-spin` on `.eevee-ring-orbit`); the ORDER is untouched, so
+ * resting is still the slowest the orb ever turns and thinking still the
+ * fastest. Idle sits at the slow end of the reel's band because idle IS the
+ * frame the reel was measured from.
+ */
+.mode-idle .eevee-ring-orbit,
+.is-idle .eevee-ring-orbit {
+  --arc-spin: 12s;
+  --arc-opacity: 0.94;
+}
+
+/* Idle no longer swaps the stroke. `--ring-edge` already carries the
+   reference's cyan-white and the reference's resting frame is exactly what it
+   was measured from, so there is nothing for idle to correct — and swapping
+   in the flat-white `--ring-stroke-idle` here is what used to throw the cast
+   away in the one state the orb spends most of its life in. */
+
+/* Working states glow at half-light; SPEAKING is the full-lit state. */
+.is-listening .eevee-ring,
+.mode-active .eevee-ring,
+.is-thinking .eevee-ring,
+.is-executing .eevee-ring {
+  --orb-lum: 0.72;
+  --ring-edge: rgb(248 253 255);
+}
+
+.is-speaking .eevee-ring {
+  --orb-lum: 1;
+  --ring-edge: rgb(248 253 255);
+}
+
+.is-listening .eevee-ring-orbit {
+  --arc-spin: 9s;
+}
+
+/* Thinking is the fastest the swirl ever goes. */
+.mode-active .eevee-ring-orbit,
+.is-thinking .eevee-ring-orbit,
+.is-executing .eevee-ring-orbit {
+  --arc-spin: 7s;
+}
+
+/* Speaking settles back: the work is done, she is only talking. */
+.is-speaking .eevee-ring-orbit {
+  --arc-spin: 10s;
+}
+
+/*
+ * ── NO HUE ON THE ORB ──────────────────────────────────────────────────
+ *
+ * Attention and fault used to take the ring and the sweeps OFF the reference
+ * palette — amber for attention, scarlet for fault — on the grounds that they
+ * are the two states that must not be mistaken for chrome.
+ *
+ * Owner, 2026-08-10, twice: "the orb has red in the middle of it which I
+ * don't like", then, when a first pass moved the state ACCENT and missed this
+ * rule entirely, "dude. there's a red line in the middle, get rid of it."
+ *
+ * The scarlet was landing on `--ring-edge`, which strokes `.eevee-ring-circle`
+ * — the one hard hairline at r=30, sitting exactly on the black core's
+ * boundary. That is why it read as a thin red LINE hugging the middle of the
+ * orb rather than as a tint: it is the crispest mark in the whole picture.
+ *
+ * Worth recording how it survived a fix aimed straight at it: there are TWO
+ * independent paths that can put colour in the orb. `STATE_ACCENTS` drives
+ * the WebGL core and `--accent`; these class rules drive the ring. Changing
+ * the first left the second untouched, and the second is the one you can see.
+ * Both paths are hueless now — check both if a colour ever reappears.
+ *
+ * The states still read, and they read the way the rest of the orb does:
+ * `--orb-lum` and the sweep rates above already separate them, and
+ * `sceneKinetics` breaks the error shell apart harder than blocked and drops
+ * its connection activity. The edge now carries severity as WEIGHT — fault at
+ * full strength, attention a step under it — which is the same ladder the
+ * state accents use, so the two channels agree instead of arguing.
+ *
+ * The semantic hues are untouched everywhere they are small and
+ * informational: `--warning` and `--dn` still ink the counters, chips and
+ * toasts. This rule is about the orb, which is a livery object.
+ */
+.mode-attention .eevee-ring,
+.is-waiting_for_approval .eevee-ring {
+  --ring-edge: rgb(var(--eve-hot-rgb) / 80%);
+  --arc-sweep-ink: rgb(var(--eve-hot-rgb) / 80%);
+  --arc-thread-ink: rgb(var(--eve-hot-rgb) / 80%);
+}
+
+.is-blocked .eevee-ring,
+.is-error .eevee-ring {
+  --ring-edge: rgb(var(--eve-hot-rgb));
+}
+
+/* Offline freezes the sweeps and dims the hard instrument, but it does not
+   erase Eevee's dominant silhouette. Connection state is already explicit in
+   the status text; turning the Reel's central object into a black hole made a
+   transient bridge fault look like a completely different interface. */
+.mode-offline .eevee-ring,
+.health-offline .eevee-ring {
+  --orb-lum: 0.86;
+  --ring-edge: rgb(248 253 255 / 88%);
+  /* The reticle goes with it. It is chrome rather than light, so it does not
+     go out entirely — it reads as an unlit instrument still bearing its
+     markings, which is what a dead HUD looks like. */
+  --tick-opacity: 0.58;
+}
+
+.mode-offline .eevee-ring-orbit,
+.health-offline .eevee-ring-orbit {
+  --arc-opacity: 0.82;
+  --arc-spin: 16s;
+}
+
+.eevee-ring.is-muted .eevee-ring-halo {
+  animation: none;
+  opacity: 0;
+}
+
+.mode-offline .eevee-ring-mark,
+.health-offline .eevee-ring-mark {
+  /* Literal white: the mark sits on the dark well on every theme. */
+  color: rgb(255 255 255 / 82%);
+}
+
+/*
+ * The sleep scope.
+ *
+ * `body:has(.sentinel-face.face-sleep:not(.is-leaving))` in styles.css drops
+ * `--lift` to 0 and dims `--ring-stroke` to 62% so the sleep face reads as the
+ * same room with the lights off. The ring stroke stopped reading that token
+ * when it moved to `--ring-edge` (see the declaration on `.eevee-ring`), so
+ * the dim is restated here in the reference hue rather than silently lost.
+ * If that selector ever changes in styles.css, this changes with it.
+ *
+ * The reticle does NOT dim here, on purpose: the sleep/boot face is the frame
+ * the reference shows the tick clusters most clearly in.
+ */
+body:has(.sentinel-face.face-sleep:not(.is-leaving)) .eevee-ring {
+  --ring-edge: rgb(248 253 255 / 62%);
+}
+
+/* ────────────────────────────────────────────────────────── mute switch */
+/*
+ * The ring as the microphone control (owner request, 2026-08-02): "maybe a
+ * mute button would be nice when I click on her Eevee orb on every screen".
+ *
+ * Only where a surface passed `onToggleMute` — the ring is presence there, and
+ * clicking presence to silence it is the whole gesture. Where it is chrome (the
+ * radial menu's centre) it stays an inert span and none of this applies.
+ *
+ * A button element brings a UA border, background and font. All three are
+ * removed rather than overridden per-property elsewhere, because the ring's
+ * appearance is specified to be identical on every surface and a button that
+ * looks even slightly different would be the first fork of THE ONE RING.
+ */
+.eevee-ring.is-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Hover is the only affordance. No hit-area highlight, no scale — the ring is
+   a mark, and the mark does not grow when a cursor passes over it. */
+.eevee-ring.is-switch:hover {
+  --ring-edge: rgb(248 253 255);
+}
+
+.eevee-ring.is-switch:focus-visible {
+  outline: 1px solid var(--ring-stroke-active);
+  outline-offset: 6px;
+  border-radius: 50%;
+}
+
+/* Muted reads as OFF, not as broken: the light goes out and a slash appears.
+   Deliberately not red — he chose this, nothing has failed. */
+.eevee-ring.is-muted {
+  --orb-lum: 0;
+  --ring-edge: var(--ring-stroke-off);
+  --tick-opacity: 0.3;
+}
+
+/* Rescaled with the rest of the ladder (74s → 26s) so muted stays the slowest
+   state the orb has without dropping out of the band entirely — a shut
+   microphone idles the instrument down, it does not stop it. */
+.eevee-ring.is-muted .eevee-ring-orbit {
+  --arc-spin: 26s;
+  --arc-opacity: 0.3;
+}
+
+.eevee-ring.is-muted .eevee-ring-mark {
+  color: var(--ring-mark-off);
+}
+
+.eevee-ring-slash {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.eevee-ring-slash path {
+  fill: none;
+  stroke: var(--ring-stroke-off);
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* A muted ring must not breathe with the room. The pulse is driven by
+   `--voice-level`, which keeps updating from the meter — so without this the
+   one visual that says "she is hearing you" would go on saying it while the
+   microphone is shut. */
+.eevee-shell[data-hearing="true"] .eevee-ring.is-muted .eevee-ring-svg {
+  transform: none;
+}

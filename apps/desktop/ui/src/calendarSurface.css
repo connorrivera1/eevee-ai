@@ -1,0 +1,437 @@
+/*
+ * The Calendar surface — his real week, on paper.
+ *
+ * Same room as the other full-bleed destinations (chat, crew): the paper
+ * canvas with a whisper of the orb's light, the blueprint mesh, Courier
+ * throughout. Every grey is a pole-ladder var and every colour a token —
+ * nothing here names a hex.
+ *
+ * The one accented object on this surface is the TODAY column: an azure
+ * hairline down both edges and a stronger head. Everything else reads in
+ * ink, because a calendar is chrome and the accent is Eevee's light.
+ *
+ * Booked facts vs proposals is a product safety rule, not a styling
+ * preference: an `eventkit` block is a solid panel in --eve-mid ink, an
+ * `eevee_suggestion` is a dashed hairline ghost flagged "proposed" in the
+ * wire violet. The two must never be mistakable for each other.
+ */
+
+.calendar-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  /* The dock tabs (bottom 40px) and the fixed 174px orb parked at the
+     lower right both live under this surface's airspace — the grid ends
+     well clear of them. */
+  padding: 48px 36px 136px;
+  overflow: hidden;
+  color: var(--text);
+  background:
+    radial-gradient(72% 82% at 30% 42%, rgb(var(--eve-core-rgb) / 6%), transparent 72%),
+    var(--canvas);
+  font-family: var(--font-mono);
+}
+
+.calendar-surface::before {
+  position: absolute;
+  inset: 0;
+  background-image: var(--grid-mesh);
+  content: "";
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+/* ── Header: month line, next-up chip, the agenda window, exit ────────── */
+
+.calendar-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 18px;
+}
+
+.calendar-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.calendar-window {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.calendar-exit {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  transition: color var(--dur-quick) var(--ease-hud);
+}
+
+.calendar-exit:hover,
+.calendar-exit:focus-visible {
+  color: var(--text);
+}
+
+.calendar-next {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 12px;
+  margin: 10px 0 0;
+}
+
+.calendar-next-label {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.calendar-next-title {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.calendar-next-time,
+.calendar-next-in {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Notices: access states and the first-fetch admission ─────────────── */
+
+/* A calm card, never an alarm: panel treatment, ink copy, facet corners.
+   (The facet clips the outer drop of --glass-shadow; the ring and inner
+   sheen survive, which is the treatment the crew dialog already wears.) */
+.calendar-notice {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  max-width: 560px;
+  margin: 14px 0 0;
+  padding: 12px 18px 13px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--glass-shadow);
+  clip-path: var(--facet);
+}
+
+.calendar-notice-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.calendar-notice p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+/* An empty calendar is not a fault, so this is a quiet line, not a card. */
+.calendar-empty {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin: 14px 0 0;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ── The week grid ────────────────────────────────────────────────────── */
+
+/*
+ * The grid is its own scroller: on a short viewport the day span scrolls
+ * inside the surface while the header above stays put, and the sticky
+ * column heads keep the dates in view.
+ */
+.calendar-grid {
+  --calendar-day-min: 640px;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto minmax(var(--calendar-day-min), 1fr);
+  min-height: 0;
+  margin-top: 14px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+
+.calendar-corner {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--canvas);
+}
+
+.calendar-day-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 8px 6px;
+  border-bottom: 1px solid var(--line-strong);
+  border-left: 1px solid var(--line);
+  background: var(--canvas);
+}
+
+.calendar-day-name {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.calendar-day-number {
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Today: the single accented object. Hairlines down both edges, a faint
+   wash, and the head's number in the accent itself. */
+.calendar-day-head.is-today {
+  border-bottom-color: rgb(var(--eve-core-rgb) / 72%);
+  background:
+    linear-gradient(rgb(var(--eve-core-rgb) / 7%), rgb(var(--eve-core-rgb) / 7%)),
+    var(--canvas);
+  box-shadow:
+    inset 1px 0 0 rgb(var(--eve-core-rgb) / 55%),
+    inset -1px 0 0 rgb(var(--eve-core-rgb) / 55%);
+}
+
+.calendar-day-head.is-today .calendar-day-name {
+  color: var(--text-secondary);
+}
+
+.calendar-day-head.is-today .calendar-day-number {
+  color: rgb(var(--eve-mid-rgb) / 96%); /* not var(--accent): the shell re-pins it per presence state */
+  font-weight: 700;
+}
+
+/* The all-day ribbon lives under the column head, never on the timed grid. */
+.calendar-allday {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.calendar-allday-chip {
+  --cut: 2px;
+  --cut-run: 4px;
+  overflow: hidden;
+  padding: 2px 6px;
+  clip-path: var(--facet);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.calendar-allday-chip.is-booked {
+  border: 1px solid rgb(var(--eve-mid-rgb) / 40%);
+  background: rgb(var(--eve-mid-rgb) / 14%);
+  color: rgb(var(--eve-mid-rgb));
+}
+
+.calendar-allday-chip.is-proposed {
+  border: 1px dashed var(--line-strong);
+  background: var(--panel-soft);
+  color: var(--text-secondary);
+}
+
+/* ── Hour gutter and day columns ──────────────────────────────────────── */
+
+.calendar-gutter {
+  position: relative;
+}
+
+.calendar-hour {
+  position: absolute;
+  right: 8px;
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+}
+
+/* The first and last rules sit on the grid's own edges; their labels tuck
+   inside rather than being cut in half. */
+.calendar-hour:first-child {
+  transform: none;
+}
+
+.calendar-hour:last-child {
+  transform: translateY(-100%);
+}
+
+.calendar-day {
+  position: relative;
+  border-left: 1px solid var(--line);
+  /* One hairline per hour, the period derived from the model's own grid
+     constants via --cal-hours (set inline by the component). */
+  background-image: linear-gradient(var(--line) 1px, transparent 1px);
+  background-size: 100% calc(100% / var(--cal-hours, 16));
+}
+
+.calendar-day.is-today {
+  background-image:
+    linear-gradient(rgb(var(--eve-core-rgb) / 4%), rgb(var(--eve-core-rgb) / 4%)),
+    linear-gradient(var(--line) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% calc(100% / var(--cal-hours, 16));
+  box-shadow:
+    inset 1px 0 0 rgb(var(--eve-core-rgb) / 55%),
+    inset -1px 0 0 rgb(var(--eve-core-rgb) / 55%);
+}
+
+/* ── Event blocks ─────────────────────────────────────────────────────── */
+
+.calendar-event {
+  --cut: 3px;
+  --cut-run: 5px;
+  position: absolute;
+  right: 3px;
+  left: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+  padding: 3px 7px;
+  clip-path: var(--facet);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+/* A booked fact: solid panel, --eve-mid ink. It reads as something real. */
+.calendar-event.is-booked {
+  border: 1px solid rgb(var(--eve-mid-rgb) / 46%);
+  background: rgb(var(--eve-mid-rgb) / 12%);
+  color: rgb(var(--eve-mid-rgb));
+}
+
+/* A proposal of Eevee's: dashed hairline, lighter fill, flagged. Never
+   mistakable for a booked fact. */
+.calendar-event.is-proposed {
+  border: 1px dashed var(--line-strong);
+  background: var(--panel-soft);
+  color: var(--text-secondary);
+}
+
+.calendar-event-time {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-event-title {
+  overflow: hidden;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.calendar-event.is-proposed .calendar-event-title {
+  font-weight: 600;
+}
+
+.calendar-event-flag {
+  color: rgb(var(--wire-rgb));
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ── Assemble-in ──────────────────────────────────────────────────────── */
+
+.calendar-surface.is-entering .calendar-head,
+.calendar-surface.is-entering .calendar-next {
+  animation: calendar-drop var(--dur-quick) var(--ease-hud) both;
+}
+
+.calendar-surface.is-entering .calendar-notice,
+.calendar-surface.is-entering .calendar-empty {
+  animation: calendar-drop var(--dur-quick) var(--ease-hud) 90ms both;
+}
+
+.calendar-surface.is-entering .calendar-grid {
+  animation: calendar-rise var(--dur-view) var(--ease-hud) both;
+}
+
+@keyframes calendar-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes calendar-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-surface.is-entering .calendar-head,
+  .calendar-surface.is-entering .calendar-next,
+  .calendar-surface.is-entering .calendar-notice,
+  .calendar-surface.is-entering .calendar-empty,
+  .calendar-surface.is-entering .calendar-grid {
+    animation: none;
+  }
+}

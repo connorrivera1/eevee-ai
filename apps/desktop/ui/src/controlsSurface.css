@@ -1,0 +1,587 @@
+/*
+ * The control room's surface.
+ *
+ * Built entirely from the paper livery's own tokens — the ink ladder, the
+ * shared ground mesh, the facet cut, the panel material — because a settings
+ * screen with its own look would read as a different app. It is a reading
+ * room, not a form: one column of five faceted panels, and the lit
+ * controls in it are scoped, truthful switches: tonight's voice override and
+ * the explicit, time-bounded room-context consent gate.
+ *
+ * The floor stays clear: the tab dock rides at 40px and the persistent orb
+ * parks in the bottom-right corner on this view, so the column keeps well
+ * over 120px of clearance under its last panel.
+ */
+
+.controls-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  overflow: hidden;
+  color: var(--text);
+  background:
+    radial-gradient(70% 80% at 30% 40%, rgb(var(--eve-core-rgb) / 6%), transparent 70%),
+    var(--canvas);
+  font-family: var(--font-mono);
+}
+
+.controls-grid {
+  position: absolute;
+  inset: 0;
+  background-image: var(--grid-mesh);
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+/* ────────────────────────────────────────────────────────────── masthead */
+
+.controls-masthead {
+  position: absolute;
+  top: 38px;
+  right: 7%;
+  left: 7%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.controls-eyebrow {
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+}
+
+.controls-clock {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ──────────────────────────────────────────────────────────── the column */
+
+.controls-column {
+  position: absolute;
+  top: 78px;
+  bottom: 0;
+  left: 7%;
+  display: grid;
+  width: min(66vw, 960px);
+  align-content: start;
+  gap: 18px;
+  overflow-y: auto;
+  /* The clear floor: dock at 40px, orb in the corner. ≥120px, kept. */
+  padding: 2px 14px 148px 2px;
+  scrollbar-width: thin;
+}
+
+.controls-panel {
+  padding: 16px 20px 18px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--glass-shadow);
+  clip-path: var(--facet);
+}
+
+/* ───────────────────────────────────────────────────── headings + labels */
+
+.controls-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--text);
+}
+
+.controls-heading > span:first-child {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.controls-label {
+  margin: 14px 0 6px;
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.controls-count,
+.controls-phase {
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.controls-count.is-warn {
+  color: rgb(var(--warn-rgb));
+}
+
+/* Supervisor status wears its own ink, kept clear of the accent ramp. */
+.controls-count.is-healthy {
+  color: rgb(var(--ok-rgb));
+}
+
+.controls-count.is-degraded,
+.controls-count.is-starting {
+  color: rgb(var(--warn-rgb));
+}
+
+.controls-count.is-stopped {
+  color: rgb(var(--fault-rgb));
+}
+
+/* The night phase indicator: her light only while the watch is on. */
+.controls-phase.is-night {
+  color: rgb(var(--eve-mid-rgb) / 96%); /* not var(--accent): the shell re-pins it per presence state */
+}
+
+.controls-phase.is-consented {
+  color: rgb(var(--ok-rgb));
+}
+
+/* ─────────────────────────────────────────────────────── the prose ladder */
+
+.controls-law,
+.controls-fact {
+  max-width: 68ch;
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The law is the panel's one bold read. */
+.controls-law {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* "To change this, ask her" — quiet, tertiary, and honest. */
+.controls-ask {
+  max-width: 68ch;
+  margin: 10px 0 0;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.controls-alert {
+  max-width: 68ch;
+  margin: 0 0 8px;
+  color: rgb(var(--warn-rgb));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+}
+
+.controls-empty {
+  margin: 0 0 4px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+/* ──────────────────────────────────────────── tonight's voice switch */
+
+.controls-night-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 2px;
+}
+
+/*
+ * The one real control in the room, so the one place the accent is allowed
+ * on chrome. Muted (the default every night) is an outlined accent chip;
+ * flipped to voice, it fills — lit means her voice is on.
+ */
+.controls-night-switch {
+  --cut: 4px;
+  --cut-run: 7px;
+  padding: 8px 14px;
+  border: 1px solid rgb(var(--eve-core-rgb) / 55%);
+  background: rgb(var(--eve-core-rgb) / 10%);
+  color: rgb(var(--eve-mid-rgb) / 96%); /* not var(--accent): the shell re-pins it per presence state */
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  clip-path: var(--facet);
+  transition:
+    background var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out),
+    border-color var(--dur-quick) var(--ease-out);
+}
+
+.controls-night-switch:hover {
+  border-color: rgb(var(--eve-core-rgb) / 80%);
+  background: rgb(var(--eve-core-rgb) / 18%);
+}
+
+.controls-night-switch:focus-visible {
+  outline: 1px solid var(--eve);
+  outline-offset: 2px;
+}
+
+.controls-night-switch.is-live {
+  background: rgb(var(--eve-core-rgb) / 85%);
+  color: rgb(var(--m4));
+}
+
+.controls-night-switch.is-live:hover {
+  background: rgb(var(--eve-core-rgb));
+}
+
+.controls-scope {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ─────────────────────────────────────────────── room-context consent */
+
+.controls-consent-checks {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0;
+}
+
+.controls-consent-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.controls-consent-check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid rgb(var(--eve-core-rgb) / 55%);
+  border-radius: 0;
+  appearance: none;
+  cursor: pointer;
+}
+
+.controls-consent-check input:checked {
+  border-color: rgb(var(--eve-core-rgb));
+  background:
+    linear-gradient(135deg, transparent 42%, rgb(var(--m4)) 43% 56%, transparent 57%) center / 8px 8px no-repeat,
+    rgb(var(--eve-core-rgb) / 90%);
+}
+
+.controls-consent-check input:focus-visible,
+.controls-consent-duration select:focus-visible,
+.controls-consent-start:focus-visible,
+.controls-consent-stop:focus-visible {
+  outline: 1px solid var(--eve);
+  outline-offset: 2px;
+}
+
+.controls-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+
+.controls-consent-duration {
+  display: grid;
+  gap: 5px;
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.controls-consent-duration select {
+  min-width: 132px;
+  padding: 8px 26px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: rgb(var(--m18) / 70%);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.controls-consent-start,
+.controls-consent-stop {
+  padding: 8px 14px;
+  border: 1px solid rgb(var(--eve-core-rgb) / 55%);
+  background: rgb(var(--eve-core-rgb) / 12%);
+  color: rgb(var(--eve-mid-rgb) / 96%);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  clip-path: var(--facet);
+}
+
+.controls-consent-stop {
+  margin-top: 4px;
+  border-color: rgb(var(--fault-rgb) / 48%);
+  background: rgb(var(--fault-rgb) / 8%);
+  color: rgb(var(--fault-rgb) / 88%);
+}
+
+.controls-consent-start:hover:not(:disabled) {
+  border-color: rgb(var(--eve-core-rgb) / 85%);
+  background: rgb(var(--eve-core-rgb) / 20%);
+}
+
+.controls-consent-stop:hover:not(:disabled) {
+  border-color: rgb(var(--fault-rgb) / 72%);
+  background: rgb(var(--fault-rgb) / 14%);
+}
+
+.controls-consent-start:disabled,
+.controls-consent-stop:disabled {
+  cursor: not-allowed;
+  opacity: 0.36;
+}
+
+/* ────────────────────────────────────────────────────── scheduler rows */
+
+.controls-list {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.controls-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 10px;
+  border: 1px solid rgb(var(--m255) / 8%);
+  background: rgb(var(--m18) / 40%);
+}
+
+.controls-row-title {
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.controls-row-meta {
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls-row.is-fault {
+  border-color: rgb(var(--fault-rgb) / 34%);
+  background: linear-gradient(90deg, rgb(var(--fault-rgb) / 8%), transparent 70%);
+}
+
+.controls-row.is-fault .controls-row-meta {
+  color: rgb(var(--fault-rgb) / 80%);
+}
+
+.controls-row.is-unread .controls-row-meta {
+  color: rgb(var(--warn-rgb));
+}
+
+/* ─────────────────────────────────────────────── secure business login */
+
+.controls-login-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin-top: 12px;
+}
+
+.controls-login-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.controls-login-form input {
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: rgb(var(--m18) / 52%);
+  color: var(--text);
+  font: 12px var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.controls-login-form input:focus-visible {
+  border-color: rgb(var(--eve-mid-rgb) / 80%);
+  outline: 1px solid rgb(var(--eve-mid-rgb) / 38%);
+  outline-offset: 1px;
+}
+
+.controls-login-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ──────────────────────────────────────────────────── runtime health */
+
+.controls-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.controls-chip {
+  --cut: 4px;
+  --cut-run: 7px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  background: rgb(var(--m18) / 52%);
+  clip-path: var(--facet);
+}
+
+.controls-chip-name {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.controls-chip-state {
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.controls-chip.is-ok .controls-chip-state {
+  color: rgb(var(--ok-rgb));
+}
+
+.controls-chip.is-warn .controls-chip-state {
+  color: rgb(var(--warn-rgb));
+}
+
+/* ─────────────────────────────────────────────────── the way out + tags */
+
+.controls-tags {
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+}
+
+.controls-exit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition: color var(--dur-quick) ease;
+}
+
+.controls-exit:hover {
+  color: rgb(var(--eve-mid-rgb) / 96%); /* not var(--accent): the shell re-pins it per presence state */
+}
+
+.controls-exit:focus-visible {
+  outline: 1px solid var(--eve);
+  outline-offset: 2px;
+}
+
+/* ─────────────────────────────────────────────────────── assembly */
+
+.controls-surface.is-entering .controls-masthead,
+.controls-surface.is-entering .controls-panel {
+  animation: controls-assemble var(--dur-view) var(--ease-hud) both;
+}
+
+.controls-surface.is-entering .controls-panel:nth-child(1) {
+  animation-delay: 40ms;
+}
+
+.controls-surface.is-entering .controls-panel:nth-child(2) {
+  animation-delay: 110ms;
+}
+
+.controls-surface.is-entering .controls-panel:nth-child(3) {
+  animation-delay: 180ms;
+}
+
+.controls-surface.is-entering .controls-panel:nth-child(4) {
+  animation-delay: 250ms;
+}
+
+.controls-surface.is-entering .controls-panel:nth-child(5) {
+  animation-delay: 320ms;
+}
+
+@keyframes controls-assemble {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .controls-surface.is-entering .controls-masthead,
+  .controls-surface.is-entering .controls-panel {
+    animation: none;
+  }
+}

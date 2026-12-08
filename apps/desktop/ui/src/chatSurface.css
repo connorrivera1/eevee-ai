@@ -1,0 +1,239 @@
+.chat-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  overflow: hidden;
+  color: rgb(var(--m255) / 90%);
+  background:
+    radial-gradient(70% 80% at 28% 42%, rgb(var(--eve-core-rgb) / 6%), transparent 70%),
+    var(--canvas);
+  font-family: var(--font-mono);
+}
+
+.chat-surface-grid {
+  position: absolute;
+  inset: 0;
+  background-image: var(--grid-mesh);
+  opacity: 0.64;
+  pointer-events: none;
+}
+
+/*
+ * Freshened 2026-08-06 (owner: the chat tab is ugly). The console was a
+ * heavy glass slab — backdrop blur, saturation, triple shadows, gradient
+ * fill — which is exactly the web-app material the reel never shows. It is
+ * now the widget_pair chat writ large: a quiet dark field behind Courier
+ * text, one hairline, the label-sized tab, centred on the canvas.
+ */
+.chat-surface-console {
+  position: absolute;
+  top: 9%;
+  bottom: 11%;
+  left: 18%;
+  right: 18%;
+  display: grid;
+  grid-template-rows: 32px minmax(0, 1fr) 5px 92px;
+  border: 1px solid rgb(var(--eve-glow-rgb) / 34%);
+  background: rgb(var(--m14) / 60%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+}
+
+.chat-surface.is-entering .chat-surface-console {
+  animation: chat-surface-enter 520ms var(--ease-hud) both;
+}
+
+@keyframes chat-surface-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-28px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.chat-surface-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  /* Sized to its label, the widget_pair grammar — a tab, not a header bar. */
+  width: max-content;
+  min-width: 0;
+  max-width: 60%;
+  padding: 0 26px 0 14px;
+  color: rgb(var(--m4) / 96%);
+  background: rgb(var(--eve-glow-rgb) / 92%);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.chat-surface-tab {
+  white-space: nowrap;
+}
+
+/* The old header-bar divider; the widget_pair tab carries none. */
+.chat-surface-tab i {
+  display: none;
+}
+
+.chat-surface-log {
+  min-height: 0;
+  padding: 28px 30px 18px;
+  overflow: auto;
+  scrollbar-width: thin;
+  font-size: clamp(12px, 1.05vw, 16px);
+  line-height: 1.62;
+  user-select: text;
+}
+
+.chat-surface-log p + p {
+  margin-top: 14px;
+}
+
+/* A new exchange starts when HE speaks. Worth its own gap now that a single
+   turn of hers can be four lines: at one uniform spacing a long turn read as
+   a wall of "Eevee:" with no visible seam between one question and the next. */
+.chat-surface-log .is-eevee + .is-owner {
+  margin-top: 30px;
+}
+
+/*
+ * Two people, two faces, two colours (owner, 2026-08-07: "I want them to be
+ * in two different fonts. Mine will be in black, and hers will be in blue").
+ *
+ * Both faces are already in this app, which is the point — the pairing has to
+ * read as one room with two voices in it, not as a console with a web form
+ * pasted into it. His is the Courier the whole HUD is set in: the typewriter
+ * he is literally typing on, and the face the command line below him uses.
+ * Hers is Exo 2, the app's own display face — the same family as the wordmark
+ * on her orb. So the difference between them is her voice against his machine,
+ * not two arbitrary fonts.
+ *
+ * The blue is `--eve-mid` (#164E9E) and NOT the orb's bright azure. That token
+ * exists precisely because, as its own note in styles.css says, no alpha of
+ * #2E9BFF ever gets rich on paper — it goes "pale milky blue", which is the
+ * washed-out look he has rejected before. #164E9E is that same azure walked
+ * down until it holds against white: 8.5:1 against this canvas, saturated
+ * rather than greyed.
+ */
+.chat-surface-log .is-owner {
+  color: rgb(var(--m255));
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.chat-surface-log .is-eevee {
+  color: rgb(var(--eve-mid-rgb));
+  /* Exo 2 sets smaller than Courier at the same px, and reads lighter for
+     being proportional; the step up keeps the two voices the same size to the
+     eye rather than the same number. */
+  font-family: "Exo 2", var(--font-display);
+  font-size: 1.06em;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+}
+
+/* The name, not a sigil. Weight alone marks it, in each speaker's own colour:
+   the eye finds the turn boundary without a rule, a bullet, or a third colour
+   entering a palette that is meant to be exactly two. */
+.chat-surface-log p b {
+  font-weight: 800;
+}
+
+.chat-surface-log .is-live {
+  animation: prompt-breathe 1.4s ease-in-out infinite;
+}
+
+/* While she is writing: her name and an ellipsis, never a word of the draft.
+   Kept in her own blue — softened, not greyed, so a waiting line still reads
+   as her rather than as disabled chrome. `is-live` lends it the breathe. */
+.chat-surface-log .is-composing {
+  color: rgb(var(--eve-mid-rgb) / 62%);
+  letter-spacing: 3px;
+}
+
+.chat-surface-progress {
+  margin: 0 30px;
+  border-top: 1px solid rgb(var(--eve-glow-rgb) / 34%);
+}
+
+.chat-surface-progress span {
+  display: block;
+  width: 72%;
+  height: 4px;
+  background: rgb(var(--eve-glow-rgb) / 88%);
+  box-shadow: 0 0 12px rgb(var(--eve-core-rgb) / 70%);
+}
+
+.chat-surface-progress.is-active span {
+  animation: chat-surface-working 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes chat-surface-working {
+  to { width: 98%; }
+}
+
+.chat-surface-form {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 42px 32px;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 7px 30px 10px;
+  border-top: 1px solid rgb(var(--m255) / 10%);
+  font-size: 11px;
+}
+
+.chat-surface-form input {
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  color: rgb(var(--m255) / 94%);
+  background: transparent;
+  font: inherit;
+}
+
+.chat-surface-form input::placeholder {
+  color: rgb(var(--m255) / 48%);
+}
+
+.chat-surface-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.chat-surface-actions button {
+  padding: 0;
+  border: 0;
+  color: rgb(var(--m255) / 76%);
+  background: none;
+  font: inherit;
+}
+
+.chat-surface-actions button:last-child {
+  margin-left: auto;
+}
+
+.chat-surface-actions button.is-stop {
+  color: rgb(var(--fault-rgb) / 94%);
+}
+
+.chat-surface-actions button:disabled {
+  opacity: 0.42;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-surface.is-entering .chat-surface-console,
+  .chat-surface-progress.is-active span,
+  .chat-surface-log .is-live {
+    animation: none;
+  }
+}

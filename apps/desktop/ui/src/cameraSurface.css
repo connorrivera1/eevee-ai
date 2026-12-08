@@ -1,0 +1,371 @@
+.camera-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  background: rgb(8 8 8);
+  pointer-events: none;
+  transition: opacity 620ms ease, visibility 620ms;
+}
+
+.camera-surface.is-active {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/*
+ * Gesture tracking over another surface: a flag, not a feed.
+ *
+ * This was a 268px corner preview of his own camera. He used it and asked for
+ * it gone — "I don't actually want to see myself, I just want to see a little
+ * nudge saying 'Camera ON'" — which is right: the picture was answering a
+ * question ("can it see me?") that a single indicator answers just as well,
+ * and it cost a chunk of the surface he was steering.
+ *
+ * The container shrinks to the flag. `pointer-events: none` because this
+ * reports, it does not act.
+ */
+.camera-surface.mode-gesture.is-pip {
+  inset: auto auto 88px 26px;
+  z-index: 30;
+  width: auto;
+  height: auto;
+  background: none;
+  pointer-events: none;
+}
+
+/*
+ * The video and the landmark canvas keep running, unseen.
+ *
+ * NOT `display: none` and NOT `visibility: hidden`: `HandTracker` reads frames
+ * off this exact `<video>` element, and both of those let the engine stop
+ * decoding it — the tracker would sit there being handed nothing, which looks
+ * from the outside exactly like gesture tracking being broken. One transparent
+ * pixel, still decoding, still tracked.
+ */
+.camera-surface.mode-gesture.is-pip .camera-surface-video,
+.camera-surface.mode-gesture.is-pip .camera-surface-overlay,
+.camera-surface.mode-gesture.is-pip .camera-surface-grade,
+.camera-surface.mode-gesture.is-pip .camera-surface-grid {
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* The nudge itself: her own blue, a live dot, and two words. */
+.camera-gesture-flag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 1px solid rgb(var(--eve-mid-rgb) / 34%);
+  background: rgb(var(--m8) / 92%);
+  color: rgb(var(--eve-mid-rgb));
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+}
+
+.camera-gesture-flag i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--eve-mid-rgb));
+  animation: camera-gesture-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes camera-gesture-pulse {
+  50% { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-gesture-flag i { animation: none; }
+}
+
+.camera-surface.is-entering {
+  animation: camera-surface-enter 760ms var(--ease-hud) both;
+}
+
+.camera-surface.is-concealing {
+  transition-duration: 420ms;
+}
+
+@keyframes camera-surface-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.camera-surface-video,
+.camera-surface-overlay,
+.camera-surface-grade,
+.camera-surface-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.camera-surface-video {
+  object-fit: cover;
+  transform: scaleX(-1);
+  filter: saturate(0.78) contrast(1.08) brightness(0.78);
+}
+
+.camera-surface-overlay {
+  z-index: 4;
+  pointer-events: none;
+}
+
+.camera-surface-grade {
+  z-index: 2;
+  background:
+    linear-gradient(to bottom, rgb(12 12 12 / 24%), rgb(9 9 9 / 18%) 62%, rgb(7 7 7 / 38%)),
+    radial-gradient(circle at 58% 46%, transparent 32%, rgb(7 7 7 / 28%) 100%);
+  pointer-events: none;
+}
+
+.camera-surface-grid {
+  z-index: 3;
+  background-image: var(--grid-mesh);
+  opacity: 0.58;
+  pointer-events: none;
+}
+
+.camera-surface-notch {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  z-index: 7;
+  width: min(460px, 40vw);
+  height: 14px;
+  fill: none;
+  stroke: rgb(var(--m255) / 70%);
+  stroke-width: 1;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.camera-market-status {
+  position: absolute;
+  top: 6%;
+  left: 6%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  width: 48%;
+  height: 3.5%;
+  overflow: hidden;
+  padding: 0 10px;
+  border: 1px solid rgb(var(--eve-glow-rgb) / 34%);
+  color: rgb(var(--m255) / 84%);
+  background: rgb(14 14 14 / 48%);
+  font-family: var(--font-mono);
+  font-size: clamp(7px, 0.65vw, 10px);
+  letter-spacing: 0.05em;
+  pointer-events: none;
+}
+
+.camera-data-video {
+  position: absolute;
+  top: 12%;
+  left: 16%;
+  z-index: 5;
+  width: 36%;
+  height: 27%;
+  overflow: hidden;
+  border: 1px solid rgb(var(--m255) / 42%);
+  background: rgb(8 8 8 / 82%);
+  box-shadow: 0 0 26px rgb(var(--eve-core-rgb) / 9%);
+}
+
+.camera-data-video-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-data-video > p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: rgb(var(--m255) / 64%);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.camera-chart {
+  position: absolute;
+  top: 43%;
+  left: 50%;
+  z-index: 6;
+  width: 18%;
+  height: 13%;
+  overflow: hidden;
+  padding: 26px 9px 8px;
+  border: 1px solid rgb(var(--eve-glow-rgb) / 42%);
+  background: rgb(22 22 22 / 52%);
+  box-shadow: inset 0 0 28px rgb(var(--eve-core-rgb) / 6%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.camera-chart header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  padding: 0 9px;
+  border-bottom: 1px solid rgb(var(--m255) / 12%);
+  color: rgb(var(--m255) / 76%);
+  font-family: var(--font-mono);
+  font-size: clamp(7px, 0.58vw, 9px);
+  letter-spacing: 0.05em;
+}
+
+.camera-chart header strong {
+  font-weight: 600;
+}
+
+.camera-chart .is-up { color: var(--up); }
+.camera-chart .is-down { color: var(--dn); }
+
+.camera-chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.camera-chart-fill {
+  fill: rgb(var(--eve-core-rgb) / 10%);
+}
+
+.camera-chart-line {
+  fill: none;
+  stroke: rgb(var(--eve-glow-rgb) / 92%);
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  stroke-width: 1.4;
+}
+
+.camera-chart > p {
+  margin: 0;
+  color: rgb(var(--m255) / 70%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+}
+
+.camera-headlines {
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  z-index: 6;
+  width: 21%;
+  height: 25%;
+  min-height: 0;
+  padding: 34px 10px 8px;
+  overflow: hidden;
+  border: 1px solid rgb(var(--eve-glow-rgb) / 48%);
+  background: rgb(28 28 28 / 54%);
+  box-shadow: inset 0 0 36px rgb(var(--eve-core-rgb) / 7%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.camera-headlines header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 7px 10px;
+  /* Pixel truth (camA_head_crop): the label is blue TEXT on the dark panel
+     — no filled bar. Only the final aggregator segment sits on a chip. */
+  color: rgb(var(--wire-rgb) / 96%);
+  border-bottom: 1px solid rgb(var(--wire-rgb) / 30%);
+  font-size: clamp(7px, 0.58vw, 9px);
+  font-weight: 800;
+}
+
+.camera-headlines-chip {
+  padding: 1px 4px;
+  background: rgb(var(--wire-rgb) / 88%);
+  color: rgb(17 17 17);
+  font-style: normal;
+}
+
+.camera-headlines > p {
+  color: rgb(var(--m255) / 88%);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.camera-headlines article {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 2px 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgb(var(--m255) / 10%);
+}
+
+.camera-headlines article > span {
+  grid-row: 1 / 3;
+  color: rgb(var(--m255) / 38%);
+  font-size: 10px;
+}
+
+.camera-headlines strong {
+  overflow: hidden;
+  color: rgb(var(--m255) / 94%);
+  font-size: clamp(7px, 0.65vw, 10px);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.camera-headlines small {
+  color: rgb(var(--m255) / 48%);
+  font-size: clamp(6px, 0.52vw, 8px);
+}
+
+.camera-surface-state {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 8;
+  width: min(430px, calc(100vw - 48px));
+  padding: 18px;
+  border: 1px solid rgb(var(--eve-glow-rgb) / 45%);
+  color: rgb(var(--m255) / 86%);
+  background: rgb(15 15 15 / 86%);
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.camera-surface-state strong { font-size: 11px; letter-spacing: 0.14em; }
+.camera-surface-state p { margin-top: 9px; font-size: 11px; }
+.camera-surface-state button { margin-top: 12px; border: 0; color: rgb(var(--m255) / 82%); background: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-surface,
+  .camera-surface.is-entering {
+    animation: none;
+    transition: none;
+  }
+}
