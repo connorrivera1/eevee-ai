@@ -1,0 +1,42 @@
+# Build products and dependency caches
+/target/
+/apps/desktop/gen/
+/apps/desktop/ui/dist/
+node_modules/
+tools/wake-sidecar/.build/
+tools/voice-verifier/.build/
+vendor/livekit-wakeword-swift/.build/
+
+# Local agent/editor state and generated evidence
+/.claude/
+/.codex/
+/.codex-artifacts/
+/artifacts/
+/.eevee-drafts/
+.DS_Store
+
+# Local secrets and runtime state
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+*.log
+*.tmp
+*.bak
+*.bak-*
+__pycache__/
+*.py[cod]
+
+# Large development-only corpora and caches. Runtime wake/model inputs live in
+# models/, vendor/, and modeling/presence; a clean clone no longer needs this.
+/research/
+
+# Generated app resources. The build stages these from the pinned source files.
+apps/desktop/resources/wake/eevee-wake
+apps/desktop/resources/wake/*.onnx
+apps/desktop/resources/wake/*.bundle/*
+!apps/desktop/resources/wake/LiveKitWakeWord_LiveKitWakeWord.bundle/.gitkeep
+apps/desktop/resources/voice-verifier/eevee-voice-verifier
+apps/desktop/resources/voice-verifier/*.onnx
+apps/desktop/resources/voice-verifier/THIRD_PARTY_NOTICES.txt

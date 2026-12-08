@@ -1,0 +1,26 @@
+[workspace]
+members = [
+  "apps/desktop",
+  "crates/eevee-events",
+  "crates/eevee-db",
+  "crates/eevee-kernel",
+  "crates/eevee-mcp",
+  "crates/eevee-actions",
+  "crates/eevee-capabilities",
+  "crates/eevee-domains",
+  "crates/eevee-intelligence",
+  "crates/eevee-skills",
+  "crates/eevee-agents",
+  "crates/eevee-models",
+  "crates/eevee-anthropic",
+  "crates/eevee-openai",
+  "crates/eevee-runtime",
+  "crates/eevee-production",
+  "crates/eevee-voice",
+]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+license = "UNLICENSED"
+version = "0.1.0"

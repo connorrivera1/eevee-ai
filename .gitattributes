@@ -1,0 +1,7 @@
+# Markdown uses two trailing spaces for intentional hard line breaks.
+*.md whitespace=-trailing-space,-blank-at-eof
+
+# Vendored/generated browser runtimes and font licenses retain upstream bytes.
+apps/desktop/ui/public/mediapipe/** -whitespace
+apps/desktop/icons/OFL-Exo.txt -whitespace
+apps/desktop/ui/src/assets/fonts/OFL-*.txt -whitespace
