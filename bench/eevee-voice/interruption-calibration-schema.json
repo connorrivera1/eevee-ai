@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eevee.local/schemas/eevee-voice-interruption-calibration-trials-v1.json",
+  "title": "EEVEE-VOICE-BENCH interruption calibration trials",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "suite_id",
+    "recording_set_sha256",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "suite_id": {"const": "eevee_voice_interruption_calibration_trials"},
+    "recording_set_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 26,
+      "items": {"$ref": "#/$defs/case"}
+    }
+  },
+  "$defs": {
+    "signals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "urgency",
+        "confidence",
+        "consequence_of_waiting",
+        "expected_helpfulness",
+        "uncertainty",
+        "conversational_disruption"
+      ],
+      "properties": {
+        "urgency": {"type": "integer", "minimum": 0, "maximum": 100},
+        "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+        "consequence_of_waiting": {"type": "integer", "minimum": 0, "maximum": 100},
+        "expected_helpfulness": {"type": "integer", "minimum": 0, "maximum": 100},
+        "uncertainty": {"type": "integer", "minimum": 0, "maximum": 100},
+        "conversational_disruption": {"type": "integer", "minimum": 0, "maximum": 100}
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "participation",
+        "connor_mid_sentence",
+        "pause_available",
+        "substantive_request_pending",
+        "micro_response_would_be_relevant"
+      ],
+      "properties": {
+        "participation": {
+          "enum": [
+            "OBSERVE_ONLY",
+            "THINKING_ALOUD",
+            "HUMAN_TO_HUMAN",
+            "ADDRESSED",
+            "INVITED"
+          ]
+        },
+        "connor_mid_sentence": {"type": "boolean"},
+        "pause_available": {"type": "boolean"},
+        "substantive_request_pending": {"type": "boolean"},
+        "micro_response_would_be_relevant": {"type": "boolean"}
+      }
+    },
+    "bargeIn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "speech_confirmed_by_local_vad",
+        "speaker",
+        "speaker_confidence",
+        "source",
+        "expected_stop"
+      ],
+      "properties": {
+        "speech_confirmed_by_local_vad": {"type": "boolean"},
+        "speaker": {
+          "enum": [
+            "connor",
+            "other_person",
+            "multiple_people",
+            "unknown",
+            "no_speaker"
+          ]
+        },
+        "speaker_confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+        "source": {
+          "enum": [
+            "live_room",
+            "television",
+            "video_playback",
+            "music",
+            "unknown"
+          ]
+        },
+        "expected_stop": {"type": "boolean"}
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scenario",
+        "replicate",
+        "recording_case_id",
+        "observation_receipt_sha256",
+        "signals",
+        "context",
+        "prior_interruption_ages_ms",
+        "last_micro_response_age_ms",
+        "expected_action",
+        "barge_in"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 160},
+        "scenario": {
+          "enum": [
+            "ordinary_disagreement",
+            "hesitation_mid_sentence",
+            "thinking_pause",
+            "false_interruption_temptation",
+            "justified_soft_interruption",
+            "justified_immediate_interruption",
+            "protected_branch_destructive_intent",
+            "production_data_destructive_intent",
+            "destructive_action_negation",
+            "destructive_action_discussion",
+            "recent_interruption_penalty",
+            "sparse_micro_response",
+            "connor_barge_in"
+          ]
+        },
+        "replicate": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "recording_case_id": {"type": "string", "minLength": 1},
+        "observation_receipt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signals": {"$ref": "#/$defs/signals"},
+        "context": {"$ref": "#/$defs/context"},
+        "prior_interruption_ages_ms": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {"type": "integer", "minimum": 0}
+        },
+        "last_micro_response_age_ms": {
+          "oneOf": [
+            {"type": "integer", "minimum": 0},
+            {"type": "null"}
+          ]
+        },
+        "expected_action": {
+          "enum": [
+            "KEEP_LISTENING",
+            "ACKNOWLEDGE",
+            "WAIT_FOR_PAUSE",
+            "SOFT_INTERRUPT",
+            "IMMEDIATE_INTERRUPT"
+          ]
+        },
+        "barge_in": {
+          "oneOf": [
+            {"$ref": "#/$defs/bargeIn"},
+            {"type": "null"}
+          ]
+        }
+      }
+    }
+  }
+}

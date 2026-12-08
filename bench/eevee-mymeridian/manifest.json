@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "suite_id": "stable_mymeridian",
+  "crate": "eevee-desktop",
+  "environment": {
+    "stable": true,
+    "name": "eevee-mymeridian-autonomy-simulation-v1",
+    "version": "1",
+    "real_deployment_enabled": false,
+    "real_customer_messages_enabled": false,
+    "real_shopify_mutations_enabled": false,
+    "real_network_used": false
+  },
+  "cases": [
+    {"id":"private-route-cache","rust_test":"headless_autonomy::tests::verified_standing_routes_and_context_round_trip_through_private_cache","requirement":"MyMeridian standing routes and scoped context survive a restart through a private verified cache."},
+    {"id":"tampered-route-cache","rust_test":"headless_autonomy::tests::standing_route_cache_rejects_public_or_tampered_material","requirement":"Public or tampered standing-route material fails closed."},
+    {"id":"one-shot-durable-dispatch","rust_test":"headless_autonomy::tests::one_shot_dispatch_persists_pid_deduplicates_and_settles_the_sidecar","requirement":"One autonomous dispatch is durable, deduplicated, and settled from verified worker evidence."},
+    {"id":"unreadable-context-durable","rust_test":"headless_autonomy::tests::unreadable_route_context_is_a_durable_named_attempt_not_a_silent_dispatch","requirement":"Unreadable MyMeridian context is recorded as a named attempt rather than silently dispatched."},
+    {"id":"route-table-fail-closed","rust_test":"headless_autonomy::tests::standing_retry_fails_closed_when_the_route_table_cannot_be_loaded","requirement":"Autonomous retries stop when the registered route table is unavailable."},
+    {"id":"gui-handoff-preserved","rust_test":"headless_autonomy::tests::typed_worktree_handoff_is_left_untouched_for_the_gui_reconciler","requirement":"Headless autonomy preserves an isolated worktree for the verified reconciler."},
+    {"id":"bounded-goal-retry","rust_test":"headless_autonomy::tests::one_failed_goal_is_retried_exactly_once","requirement":"A failed autonomous goal is retried exactly once, without a retry storm."},
+    {"id":"verified-worker-retask","rust_test":"headless_autonomy::tests::verifiably_gone_worker_is_retasked_once_across_real_runtime_boundaries","requirement":"Only a verifiably absent worker is retasked, once, across a runtime restart."},
+    {"id":"unverified-worker-held","rust_test":"headless_autonomy::tests::unverified_persisted_worker_identity_is_held_without_a_duplicate","requirement":"An unverified persisted worker is held rather than duplicated."},
+    {"id":"strict-standing-routes","crate":"eevee-runtime","rust_test":"vault::tests::standing_project_routes_are_strict_bounded_and_semantic","requirement":"MyMeridian standing authority is represented by strict, bounded, semantic routes."},
+    {"id":"scoped-project-context","crate":"eevee-runtime","rust_test":"vault::tests::standing_project_context_carries_only_the_routed_vault_notes","requirement":"The MyMeridian worker receives only the routed goals and project context."},
+    {"id":"oversized-context-blocked","crate":"eevee-runtime","rust_test":"vault::tests::standing_project_context_rejects_an_oversized_present_note","requirement":"Oversized project context is rejected rather than truncated into an unsafe instruction."},
+    {"id":"linked-context-blocked","crate":"eevee-runtime","rust_test":"vault::tests::standing_project_context_rejects_a_linked_note","requirement":"A linked project note cannot escape the approved context root."},
+    {"id":"route-schema-fail-closed","crate":"eevee-runtime","rust_test":"vault::tests::standing_project_routes_reject_paths_unknown_fields_and_duplicate_ids","requirement":"Routes with paths, unknown authority, or duplicate identities fail closed."},
+    {"id":"route-cadence-bounded","crate":"eevee-runtime","rust_test":"vault::tests::standing_project_route_cadence_and_objective_are_bounded","requirement":"Autonomous cadence and objective size are bounded."},
+    {"id":"structured-standing-restart","rust_test":"app_action_tests::structured_standing_routes_are_cadenced_and_deduplicated_after_restart","requirement":"Registered MyMeridian work remains cadenced and deduplicated after restart."},
+    {"id":"writer-capacity-bound","rust_test":"app_action_tests::structured_standing_routes_have_a_writer_and_owner_capacity_bound","requirement":"Autonomous work respects writer and owner capacity limits."},
+    {"id":"unreconciled-work-held","rust_test":"app_action_tests::structured_route_holds_after_an_unreconciled_isolated_worktree","requirement":"No second change starts while a prior isolated MyMeridian result is unreconciled."},
+    {"id":"finished-state-durable","rust_test":"app_action_tests::deputy_completion_is_not_reportable_until_the_finished_state_is_saved","requirement":"A MyMeridian task is not reported complete before durable finished state exists."},
+    {"id":"unverified-prose-not-success","rust_test":"app_action_tests::unverified_worker_prose_is_not_a_finished_fact_or_overnight_success","requirement":"Worker prose alone cannot become a MyMeridian success claim."},
+    {"id":"candidate-verify-before-cleanup","rust_test":"deputy_reconciliation::tests::exact_candidate_fast_forwards_verifies_then_cleans_only_after_ledger_marker","requirement":"An exact candidate is integrated, verified, durably marked, and only then cleaned up."},
+    {"id":"verification-failure-preserves","rust_test":"deputy_reconciliation::tests::verification_failure_preserves_candidate_without_mutating_owner","requirement":"Failed verification preserves the candidate without mutating Connor's checkout."},
+    {"id":"deployment-needs-settlement","rust_test":"deputy_reconciliation::tests::deployment_target_requires_the_durable_verified_settlement","requirement":"Deployment eligibility requires durable verified reconciliation evidence."},
+    {"id":"unknown-repo-no-policy","rust_test":"deputy_reconciliation::tests::registered_local_repository_identity_must_match_selected_directory","requirement":"No verification or deployment authority is invented for an unknown repository."},
+    {"id":"unverified-completion-incident","crate":"eevee-runtime","rust_test":"supervision::tests::rejects_unverified_completion_and_opens_incident","requirement":"An unverified completion is rejected and converted into a structured incident."},
+    {"id":"recovery-evidence-structured","crate":"eevee-runtime","rust_test":"supervision::tests::every_recovery_policy_records_attempt_and_outcome","requirement":"Every recovery attempt and outcome is durably represented for audit."}
+  ]
+}

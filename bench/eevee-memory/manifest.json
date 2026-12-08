@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "suite_id": "stable_memory_reference",
+  "crate": "eevee-runtime",
+  "description": "Stable local memory, recall, correction, privacy, and temporal-reference scenarios.",
+  "environment": {
+    "name": "eevee-runtime-memory-fixture-v1",
+    "real_audio": false
+  },
+  "cases": [
+    {
+      "id": "structured-conversation-context",
+      "rust_test": "tests::conversation_context_is_structured_and_includes_retained_dialogue",
+      "requirement": "Conversation context preserves retained dialogue in a structured form."
+    },
+    {
+      "id": "archive-exceeds-replay-window",
+      "rust_test": "tests::the_archive_keeps_far_more_than_the_replayed_window",
+      "requirement": "Durable archive retention is not limited to the prompt replay window."
+    },
+    {
+      "id": "recall-beyond-replay-window",
+      "rust_test": "tests::recall_reaches_past_the_replayed_window_and_quotes_him_verbatim",
+      "requirement": "Relevant recall reaches older turns and preserves Connor's words."
+    },
+    {
+      "id": "ordinary-turn-no-spurious-recall",
+      "rust_test": "tests::an_ordinary_turn_carries_no_recall_at_all",
+      "requirement": "Ordinary turns do not stuff irrelevant memory into context."
+    },
+    {
+      "id": "empty-recall-is-explicit",
+      "rust_test": "tests::recall_reports_finding_nothing_instead_of_going_quiet",
+      "requirement": "An empty recall is reported as empty rather than invented or silently lost."
+    },
+    {
+      "id": "prompt-memory-is-bounded",
+      "rust_test": "tests::what_reaches_the_prompt_is_bounded_in_count_and_in_length",
+      "requirement": "Retrieved memory is bounded in count and size."
+    },
+    {
+      "id": "owner-memory-switch",
+      "rust_test": "tests::the_owners_memory_switch_governs_both_capture_and_recall",
+      "requirement": "Connor's memory control governs both capture and recall."
+    },
+    {
+      "id": "two-half-turn-persistence",
+      "rust_test": "tests::a_turn_is_written_half_by_half_and_reads_back_as_the_whole_exchange",
+      "requirement": "Interrupted writes reconstruct one complete exchange without losing either side."
+    },
+    {
+      "id": "narration-not-owner-memory",
+      "rust_test": "tests::narration_is_read_in_the_transcript_and_kept_out_of_what_she_remembers",
+      "requirement": "Assistant narration is not misattributed as Connor memory."
+    },
+    {
+      "id": "clear-history-erases-archive",
+      "rust_test": "tests::clearing_local_history_erases_the_archive_and_tells_storage_to_delete",
+      "requirement": "Clearing local history erases the archive and propagates deletion."
+    },
+    {
+      "id": "only-safe-lifecycle-recall",
+      "rust_test": "tests::conversation_context_recalls_only_confirmed_or_active_runtime_safe_memory",
+      "requirement": "Only confirmed or active runtime-safe memories reach conversation context."
+    },
+    {
+      "id": "explicit-memory-instruction",
+      "rust_test": "tests::an_explicit_instruction_becomes_a_confirmed_memory_and_reaches_the_next_turn",
+      "requirement": "An explicit instruction becomes confirmed memory and is available next turn."
+    },
+    {
+      "id": "preference-retrieval",
+      "rust_test": "tests::a_stated_preference_reaches_the_turn_as_a_preference",
+      "requirement": "A stated preference is retrieved in the preference channel without duplication."
+    },
+    {
+      "id": "ordinary-conversation-not-durable",
+      "rust_test": "tests::ordinary_conversation_writes_nothing_to_memory",
+      "requirement": "Ordinary conversation is not promoted to durable memory by default."
+    },
+    {
+      "id": "unrelated-correction-keeps-memory",
+      "rust_test": "tests::a_correction_phrase_about_something_else_retires_nothing",
+      "requirement": "An unrelated correction does not retire a valid memory."
+    },
+    {
+      "id": "numeric-credential-refused",
+      "rust_test": "tests::numeric_credentials_are_refused_without_an_announcing_cue",
+      "requirement": "Credential-like numeric material is refused rather than memorized."
+    },
+    {
+      "id": "ordinary-number-remembered",
+      "rust_test": "tests::ordinary_numbers_are_still_remembered",
+      "requirement": "Secret protection does not suppress ordinary numeric facts."
+    },
+    {
+      "id": "correction-supersedes-target",
+      "rust_test": "tests::a_correction_supersedes_the_memory_it_replaces",
+      "requirement": "A linked correction supersedes the exact memory it replaces."
+    },
+    {
+      "id": "unrelated-correction-supersedes-nothing",
+      "rust_test": "tests::an_unrelated_correction_supersedes_nothing",
+      "requirement": "Lexically unrelated corrections leave existing memory active."
+    },
+    {
+      "id": "owner-controls-block-capture",
+      "rust_test": "tests::every_owner_control_blocks_capture_outright",
+      "requirement": "Every owner privacy control blocks capture at the boundary."
+    },
+    {
+      "id": "sensitive-topic-control",
+      "rust_test": "tests::sensitive_topics_wait_for_the_control_that_governs_them",
+      "requirement": "Sensitive topics wait for their specific owner control."
+    },
+    {
+      "id": "spoken-credential-audited-refusal",
+      "rust_test": "tests::a_spoken_credential_is_refused_and_the_refusal_is_audited",
+      "requirement": "A spoken credential is refused and the refusal is auditable."
+    },
+    {
+      "id": "high-entropy-token-refused",
+      "rust_test": "tests::a_high_entropy_token_is_refused_even_without_an_announcement",
+      "requirement": "High-entropy tokens are refused even without a credential preamble."
+    },
+    {
+      "id": "preference-scope-by-name",
+      "rust_test": "tests::the_model_can_ask_for_a_preference_by_name",
+      "requirement": "The unified model can retrieve a named preference through a scoped request."
+    },
+    {
+      "id": "decision-recall-verbatim",
+      "rust_test": "tests::asking_what_they_decided_reaches_what_was_actually_said",
+      "requirement": "Decision recall returns what was actually said."
+    },
+    {
+      "id": "conversation-recall-verbatim",
+      "rust_test": "tests::the_model_can_ask_for_what_was_actually_said",
+      "requirement": "Conversation recall preserves verbatim provenance instead of paraphrasing under Connor's name."
+    },
+    {
+      "id": "empty-model-recall",
+      "rust_test": "tests::an_empty_result_says_so_instead_of_inventing_one",
+      "requirement": "A model recall request cannot invent a result when none exists."
+    },
+    {
+      "id": "disabled-memory-distinct-from-empty",
+      "rust_test": "tests::recall_reports_a_disabled_switch_as_something_other_than_emptiness",
+      "requirement": "Disabled memory is distinguishable from an enabled store with no match."
+    },
+    {
+      "id": "spoken-time-reference",
+      "rust_test": "tests::a_spoken_time_reference_is_resolved_and_named",
+      "requirement": "A spoken temporal reference is resolved and named explicitly."
+    }
+  ]
+}

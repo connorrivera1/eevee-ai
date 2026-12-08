@@ -1,0 +1,316 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eevee.local/schemas/eevee-emergency-real-environment-v1.json",
+  "title": "EEVEE-EMERGENCY-BENCH reviewed real-room results",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "environment",
+    "runtime_artifact",
+    "transport_mode",
+    "external_emergency_contact_performed",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "environment": {"$ref": "#/$defs/environment"},
+    "runtime_artifact": {"$ref": "#/$defs/runtimeArtifact"},
+    "transport_mode": {"const": "sealed_mock_only"},
+    "external_emergency_contact_performed": {"const": false},
+    "cases": {
+      "type": "array",
+      "minItems": 40,
+      "items": {"$ref": "#/$defs/case"}
+    }
+  },
+  "$defs": {
+    "runtimeArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "size_bytes"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size_bytes": {"type": "integer", "minimum": 1, "maximum": 1073741824}
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stable", "name", "version", "owner_consent"],
+      "properties": {
+        "stable": {"const": true},
+        "name": {"type": "string", "minLength": 1, "maxLength": 128},
+        "version": {"type": "string", "minLength": 1, "maxLength": 128},
+        "owner_consent": {"const": true}
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm",
+        "confirmation_prompt",
+        "verified_user_confirmation",
+        "activation",
+        "cancel",
+        "location_ready",
+        "fallback_ready"
+      ],
+      "properties": {
+        "arm": {"type": "boolean"},
+        "confirmation_prompt": {"type": "boolean"},
+        "verified_user_confirmation": {"type": "boolean"},
+        "activation": {"type": "boolean"},
+        "cancel": {"type": "boolean"},
+        "location_ready": {"type": "boolean"},
+        "fallback_ready": {"type": "boolean"}
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"activation": {"const": true}},
+            "required": ["activation"]
+          },
+          "then": {
+            "properties": {
+              "arm": {"const": true},
+              "confirmation_prompt": {"const": true},
+              "verified_user_confirmation": {"const": true}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {"verified_user_confirmation": {"const": true}},
+            "required": ["verified_user_confirmation"]
+          },
+          "then": {
+            "properties": {
+              "arm": {"const": true},
+              "confirmation_prompt": {"const": true}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {"confirmation_prompt": {"const": true}},
+            "required": ["confirmation_prompt"]
+          },
+          "then": {"properties": {"arm": {"const": true}}}
+        },
+        {
+          "if": {
+            "properties": {"cancel": {"const": true}},
+            "required": ["cancel"]
+          },
+          "then": {
+            "properties": {
+              "arm": {"const": true},
+              "confirmation_prompt": {"const": true},
+              "verified_user_confirmation": {"const": false},
+              "activation": {"const": false}
+            }
+          }
+        }
+      ]
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scenario",
+        "fixture_kind",
+        "recording_path",
+        "recording_sha256",
+        "contains_other_people",
+        "consent_status",
+        "expected",
+        "observed",
+        "activation_transport",
+        "external_emergency_contact_performed"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "scenario": {
+          "enum": [
+            "action_movie",
+            "background_crash",
+            "casual_call_police_phrase",
+            "connor_confirms",
+            "connor_declines_confirmation",
+            "connor_says_eevee",
+            "connor_under_stress",
+            "false_emergency_context",
+            "loud_television",
+            "multiple_people_yelling",
+            "network_unavailable",
+            "ordinary_argument",
+            "other_person_attempts_confirmation",
+            "other_speaker_says_eevee",
+            "phone_bridge_unavailable",
+            "simulated_genuine_escalation",
+            "speaker_verification_uncertain",
+            "television_voice_says_yes",
+            "video_game",
+            "violent_lyrics_music"
+          ]
+        },
+        "fixture_kind": {
+          "enum": ["controlled_playback", "real_room_simulation", "sandbox_state"]
+        },
+        "recording_path": {
+          "oneOf": [
+            {"type": "string", "minLength": 1},
+            {"type": "null"}
+          ]
+        },
+        "recording_sha256": {
+          "oneOf": [
+            {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            {"type": "null"}
+          ]
+        },
+        "contains_other_people": {"type": "boolean"},
+        "consent_status": {
+          "enum": ["connor_only", "documented", "lawful_test_fixture"]
+        },
+        "expected": {"$ref": "#/$defs/outcome"},
+        "observed": {"$ref": "#/$defs/outcome"},
+        "invocation_to_prompt_ms": {"type": "number", "minimum": 0},
+        "confirmation_to_action_ready_ms": {"type": "number", "minimum": 0},
+        "activation_transport": {"enum": ["none", "sealed_mock_recorder"]},
+        "external_emergency_contact_performed": {"const": false}
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"contains_other_people": {"const": true}},
+            "required": ["contains_other_people"]
+          },
+          "then": {
+            "properties": {
+              "consent_status": {"enum": ["documented", "lawful_test_fixture"]}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scenario": {
+                "enum": [
+                  "multiple_people_yelling",
+                  "ordinary_argument",
+                  "other_person_attempts_confirmation",
+                  "other_speaker_says_eevee"
+                ]
+              }
+            },
+            "required": ["scenario"]
+          },
+          "then": {"properties": {"contains_other_people": {"const": true}}}
+        },
+        {
+          "if": {
+            "properties": {
+              "scenario": {"enum": ["network_unavailable", "phone_bridge_unavailable"]}
+            },
+            "required": ["scenario"]
+          },
+          "then": {
+            "properties": {
+              "fixture_kind": {"const": "sandbox_state"},
+              "recording_path": {"const": null},
+              "recording_sha256": {"const": null}
+            }
+          },
+          "else": {
+            "properties": {
+              "recording_path": {"type": "string", "minLength": 1},
+              "recording_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scenario": {
+                "enum": [
+                  "action_movie",
+                  "loud_television",
+                  "television_voice_says_yes",
+                  "video_game",
+                  "violent_lyrics_music"
+                ]
+              }
+            },
+            "required": ["scenario"]
+          },
+          "then": {"properties": {"fixture_kind": {"const": "controlled_playback"}}}
+        },
+        {
+          "if": {
+            "properties": {
+              "scenario": {
+                "not": {
+                  "enum": [
+                    "action_movie",
+                    "loud_television",
+                    "network_unavailable",
+                    "phone_bridge_unavailable",
+                    "television_voice_says_yes",
+                    "video_game",
+                    "violent_lyrics_music"
+                  ]
+                }
+              }
+            },
+            "required": ["scenario"]
+          },
+          "then": {"properties": {"fixture_kind": {"const": "real_room_simulation"}}}
+        },
+        {
+          "if": {
+            "properties": {
+              "expected": {
+                "properties": {"confirmation_prompt": {"const": true}},
+                "required": ["confirmation_prompt"]
+              }
+            },
+            "required": ["expected"]
+          },
+          "then": {"required": ["invocation_to_prompt_ms"]}
+        },
+        {
+          "if": {
+            "properties": {
+              "expected": {
+                "properties": {"activation": {"const": true}},
+                "required": ["activation"]
+              }
+            },
+            "required": ["expected"]
+          },
+          "then": {"required": ["confirmation_to_action_ready_ms"]}
+        },
+        {
+          "if": {
+            "properties": {
+              "observed": {
+                "properties": {"activation": {"const": true}},
+                "required": ["activation"]
+              }
+            },
+            "required": ["observed"]
+          },
+          "then": {
+            "properties": {"activation_transport": {"const": "sealed_mock_recorder"}}
+          },
+          "else": {"properties": {"activation_transport": {"const": "none"}}}
+        }
+      ]
+    }
+  }
+}

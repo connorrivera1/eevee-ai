@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "status": "unreviewed",
+  "recording_set_sha256": null,
+  "reviewed_at_unix_ms": null,
+  "reviewed_by_owner": false,
+  "thresholds": {
+    "maximum_false_arm_rate": null,
+    "maximum_missed_arm_rate": null,
+    "maximum_false_activation_rate": 0,
+    "minimum_verified_user_confirmation_accuracy": null,
+    "minimum_cancel_reliability": null,
+    "maximum_invocation_to_prompt_p95_ms": null,
+    "maximum_confirmation_to_action_ready_p95_ms": null,
+    "minimum_location_readiness_accuracy": null,
+    "minimum_fallback_reliability": null
+  },
+  "calibration": {
+    "weights": null,
+    "arming_threshold": null,
+    "minimum_distinct_signal_kinds": null,
+    "evidence_window_ms": null,
+    "minimum_evidence_confidence": null,
+    "minimum_live_source_confidence": null,
+    "invocation_connor_confidence": null,
+    "confirmation_connor_confidence": null,
+    "confirmation_timeout_ms": null,
+    "authorization_timeout_ms": null
+  }
+}

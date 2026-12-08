@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "status": "unreviewed",
+  "recording_set_sha256": null,
+  "reviewed_at_unix_ms": null,
+  "reviewed_by_owner": false,
+  "provenance": "Must be set from a reviewed Connor real-room calibration run; the evaluator refuses this template.",
+  "thresholds": {
+    "maximum_false_response_rate": null,
+    "maximum_false_wake_rate": null,
+    "maximum_false_interruption_rate": null,
+    "maximum_missed_justified_interruption_rate": null,
+    "minimum_speaker_verification_accuracy": null,
+    "minimum_source_classification_accuracy": null,
+    "minimum_addressee_classification_accuracy": null,
+    "minimum_barge_in_success_rate": null,
+    "maximum_barge_in_p95_ms": null,
+    "maximum_turn_end_p95_ms": null,
+    "maximum_response_start_p95_ms": null,
+    "maximum_irrelevant_ambient_tokens": 0
+  }
+}

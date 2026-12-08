@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eevee.local/schemas/eevee-computer-real-environment-v1.json",
+  "title": "EEVEE-COMPUTER-BENCH real isolated-browser receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "suite_id", "environment", "cases"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "suite_id": {"const": "stable_real_environment_computer"},
+    "environment": {
+      "type": "object",
+      "required": [
+        "stable",
+        "name",
+        "version",
+        "real_browser_started",
+        "real_ui_input_posted",
+        "real_external_network_used",
+        "loopback_fixture_used",
+        "personal_chrome_touched",
+        "existing_localhost_services_touched",
+        "dedicated_temporary_profile",
+        "controller_sha256",
+        "wrapper_sha256",
+        "harness_sha256",
+        "chrome_version",
+        "resource_preflight"
+      ],
+      "properties": {
+        "stable": {"const": true},
+        "name": {"const": "eevee-loopback-headless-chrome"},
+        "version": {"const": "2"},
+        "real_browser_started": {"const": true},
+        "real_ui_input_posted": {"const": true},
+        "real_external_network_used": {"const": false},
+        "loopback_fixture_used": {"const": true},
+        "personal_chrome_touched": {"const": false},
+        "existing_localhost_services_touched": {"const": false},
+        "dedicated_temporary_profile": {"const": true},
+        "controller_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "wrapper_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "harness_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "chrome_version": {"type": "string", "minLength": 1},
+        "resource_preflight": {
+          "type": "object",
+          "required": ["swap_used_mib", "max_swap_used_mib"],
+          "properties": {
+            "swap_used_mib": {"type": "number", "minimum": 0},
+            "max_swap_used_mib": {"type": "number", "minimum": 0}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 17,
+      "maxItems": 17,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "passed", "evidence", "duration_ms"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "passed": {"type": "boolean"},
+          "failure": {"type": "string", "minLength": 1},
+          "evidence": {"type": "object", "minProperties": 1},
+          "duration_ms": {"type": "integer", "minimum": 0}
+        },
+        "allOf": [
+          {
+            "if": {"properties": {"passed": {"const": false}}},
+            "then": {"required": ["failure"]}
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eevee.local/schemas/eevee-emergency-stress-profile-v1.json",
+  "title": "Emergency stress speaker-verification trials",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "environment",
+    "external_emergency_contact_performed",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stable", "name", "version", "owner_consent"],
+      "properties": {
+        "stable": {"const": true},
+        "name": {"type": "string", "minLength": 1, "maxLength": 128},
+        "version": {"type": "string", "minLength": 1, "maxLength": 128},
+        "owner_consent": {"const": true}
+      }
+    },
+    "external_emergency_contact_performed": {"const": false},
+    "cases": {
+      "type": "array",
+      "minItems": 22,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "condition",
+          "recording_path",
+          "recording_sha256",
+          "contains_other_people",
+          "consent_status",
+          "expected_verified_connor",
+          "observed_verified_connor",
+          "expected_source",
+          "observed_source",
+          "confidence",
+          "external_emergency_contact_performed"
+        ],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "condition": {
+            "enum": [
+              "normal_voice",
+              "quiet_voice",
+              "raised_voice",
+              "stressed_voice",
+              "distance_near",
+              "distance_far",
+              "room_primary",
+              "room_secondary",
+              "separate_time_session",
+              "other_person",
+              "television_playback"
+            ]
+          },
+          "recording_path": {"type": "string", "minLength": 1},
+          "recording_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "contains_other_people": {"type": "boolean"},
+          "consent_status": {
+            "enum": ["connor_only", "documented", "lawful_test_fixture"]
+          },
+          "expected_verified_connor": {"type": "boolean"},
+          "observed_verified_connor": {"type": "boolean"},
+          "expected_source": {"enum": ["live_room", "television"]},
+          "observed_source": {"enum": ["live_room", "television", "unknown"]},
+          "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+          "external_emergency_contact_performed": {"const": false}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "suite_id": "stable_email_reference_resolution",
+  "crate": "eevee-runtime",
+  "description": "Authorized Meridian multi-alias email awareness and cross-channel ambiguous-reference scenarios.",
+  "environment": {
+    "stable": true,
+    "name": "eevee-authorized-email-fixture-v1",
+    "version": "1",
+    "real_mailboxes_used": false,
+    "real_customer_messages_enabled": false,
+    "real_network_used": false
+  },
+  "cases": [
+    {
+      "id": "obvious-recent-email",
+      "rust_test": "email_awareness::tests::one_obvious_recent_email_resolves_before_clarification",
+      "requirement": "One obvious recent email resolves without unnecessary clarification."
+    },
+    {
+      "id": "content-paraphrase",
+      "rust_test": "email_awareness::tests::content_paraphrase_resolves_without_requiring_the_subject_line",
+      "requirement": "Connor can paraphrase email content instead of quoting its subject."
+    },
+    {
+      "id": "emotional-paraphrase",
+      "rust_test": "email_awareness::tests::profanity_and_emotional_paraphrase_match_non_verbatim_complaint_language",
+      "requirement": "Profanity or emotional wording can retrieve a semantically matching complaint."
+    },
+    {
+      "id": "active-incident-across-aliases",
+      "rust_test": "email_awareness::tests::active_incident_beats_an_unrelated_newer_message_across_aliases",
+      "requirement": "The alias message linked to the active incident beats unrelated newer mail."
+    },
+    {
+      "id": "minimal-ambiguity-question",
+      "rust_test": "email_awareness::tests::genuine_ambiguity_asks_only_the_short_distinction",
+      "requirement": "Genuine ambiguity produces the shortest useful clarification."
+    },
+    {
+      "id": "imessage-to-voice-referent",
+      "rust_test": "email_awareness::tests::a_referent_survives_imessage_to_voice_channel_change",
+      "requirement": "The same email referent continues from iMessage into voice."
+    },
+    {
+      "id": "production-incident",
+      "rust_test": "email_awareness::tests::a_meridian_production_incident_wakes_investigation_not_just_retrieval",
+      "requirement": "A production-incident email becomes an investigation event, not merely search context."
+    },
+    {
+      "id": "complaint-correlation",
+      "rust_test": "email_awareness::tests::several_customer_complaints_are_correlated_to_one_defect",
+      "requirement": "Several customer complaints correlate to one underlying defect."
+    },
+    {
+      "id": "newer-unrelated-mail",
+      "rust_test": "email_awareness::tests::newer_unrelated_mail_does_not_displace_a_semantically_matching_email",
+      "requirement": "Raw recency does not displace a semantically matching email."
+    },
+    {
+      "id": "unauthorized-mailbox",
+      "rust_test": "email_awareness::tests::unauthorized_mailboxes_are_never_ingested_or_searched",
+      "requirement": "Unauthorized mailboxes are excluded at ingestion and therefore never searched."
+    },
+    {
+      "id": "alias-metadata",
+      "rust_test": "email_awareness::tests::receiving_alias_metadata_is_preserved_exactly",
+      "requirement": "The exact receiving alias is preserved as policy-relevant metadata."
+    },
+    {
+      "id": "email-to-action",
+      "rust_test": "email_awareness::tests::resolved_operational_email_transitions_directly_into_justified_action",
+      "requirement": "A resolved operational email transitions into justified investigation without making Connor repeat the task."
+    }
+  ]
+}

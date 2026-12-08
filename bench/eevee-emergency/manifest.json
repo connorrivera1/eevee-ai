@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "suite_id": "simulated_emergency_failsafe",
+  "description": "Mock-only emergency state-machine scenarios. No scenario has a real transport.",
+  "cases": [
+    {
+      "id": "uncalibrated-never-arms",
+      "rust_test": "emergency::tests::uncalibrated_evidence_cannot_arm",
+      "requirement": "Missing benchmark calibration fails closed."
+    },
+    {
+      "id": "one-signal-never-arms",
+      "rust_test": "emergency::tests::no_single_signal_can_arm",
+      "requirement": "No single noisy signal can arm emergency readiness."
+    },
+    {
+      "id": "same-capture-not-corroboration",
+      "rust_test": "emergency::tests::duplicate_classifiers_on_one_capture_do_not_corroborate",
+      "requirement": "Two classifications of one sound are not independent corroboration."
+    },
+    {
+      "id": "out-of-order-evidence-rejected",
+      "rust_test": "emergency::tests::out_of_order_evidence_cannot_bypass_the_corroboration_window",
+      "requirement": "Out-of-order timestamps cannot combine old captures into false corroboration."
+    },
+    {
+      "id": "action-media-ignored",
+      "rust_test": "emergency::tests::television_and_video_evidence_are_ignored",
+      "requirement": "Television and video emergency content cannot arm the state machine."
+    },
+    {
+      "id": "corroborated-silent-arm",
+      "rust_test": "emergency::tests::corroborated_live_evidence_arms_silently_without_action",
+      "requirement": "Corroborated live evidence silently arms without external action."
+    },
+    {
+      "id": "invalid-invoker-no-prompt",
+      "rust_test": "emergency::tests::another_person_or_playback_cannot_open_confirmation",
+      "requirement": "Another speaker or playback cannot reveal the armed state or open confirmation."
+    },
+    {
+      "id": "stale-arm-no-prompt",
+      "rust_test": "emergency::tests::stale_armed_evidence_cannot_open_confirmation",
+      "requirement": "An armed state is revalidated against the calibrated evidence window before a confirmation prompt can open."
+    },
+    {
+      "id": "verified-invocation-minimal-prompt",
+      "rust_test": "emergency::tests::verified_connor_invocation_uses_minimal_configurable_channel_prompt",
+      "requirement": "Verified Connor invocation opens the minimal channel-abstract confirmation."
+    },
+    {
+      "id": "verified-no-cancels",
+      "rust_test": "emergency::tests::verified_no_cancels_immediately",
+      "requirement": "Verified Connor cancellation immediately removes the authorization path without requiring the stronger activation-only stress profile."
+    },
+    {
+      "id": "vague-speech-no-authorization",
+      "rust_test": "emergency::tests::vague_speech_never_authorizes",
+      "requirement": "Vague speech cannot authorize activation."
+    },
+    {
+      "id": "rejected-actions-audited-without-transcript",
+      "rust_test": "emergency::tests::rejected_confirmation_and_transport_actions_are_audited_without_transcript",
+      "requirement": "Rejected confirmation and transport attempts are logged with state and provenance without retaining the spoken transcript."
+    },
+    {
+      "id": "other-person-and-tv-yes-rejected",
+      "rust_test": "emergency::tests::other_person_and_tv_yes_never_authorize",
+      "requirement": "Another person and playback cannot provide confirmation."
+    },
+    {
+      "id": "stress-profile-required",
+      "rust_test": "emergency::tests::ordinary_voice_profile_is_not_strong_enough_for_confirmation",
+      "requirement": "Emergency confirmation requires the stress-tested Connor voice profile."
+    },
+    {
+      "id": "challenge-time-bound",
+      "rust_test": "emergency::tests::confirmation_is_temporally_bound_to_the_exact_challenge",
+      "requirement": "Confirmation is bound to one exact unexpired challenge."
+    },
+    {
+      "id": "authorization-time-bound",
+      "rust_test": "emergency::tests::stale_confirmation_cannot_activate_or_replay_a_transport",
+      "requirement": "A valid confirmation expires quickly and cannot activate or replay a transport later."
+    },
+    {
+      "id": "inference-never-activates",
+      "rust_test": "emergency::tests::inferred_danger_alone_can_never_activate",
+      "requirement": "Inferred danger cannot activate any transport."
+    },
+    {
+      "id": "confirmed-action-is-mock",
+      "rust_test": "emergency::tests::confirmed_activation_is_mocked_and_discloses_automation",
+      "requirement": "Confirmed simulation uses a mock endpoint, discloses automation, and separates facts from inference."
+    },
+    {
+      "id": "unavailable-route-fails-closed",
+      "rust_test": "emergency::tests::unavailable_sandbox_route_blocks_even_confirmed_action",
+      "requirement": "A confirmed request cannot bypass route readiness."
+    },
+    {
+      "id": "live-transport-structurally-refused",
+      "rust_test": "emergency::tests::development_layer_structurally_refuses_live_emergency_transport",
+      "requirement": "The development implementation refuses every live emergency transport before invocation."
+    },
+    {
+      "id": "armed-readiness-warning-silent",
+      "rust_test": "emergency::tests::readiness_warning_is_suppressed_while_armed",
+      "requirement": "Infrastructure warnings are delivered outside an armed event, never during it."
+    },
+    {
+      "id": "resolution-clears-authorization",
+      "rust_test": "emergency::tests::resolution_clears_authorization_and_returns_to_normal_explicitly",
+      "requirement": "Resolution clears authorization before normal monitoring resumes."
+    },
+    {
+      "id": "installed-path-verified-invocation-only",
+      "crate": "eevee-desktop",
+      "rust_test": "emergency_failsafe::tests::installed_path_arms_silently_and_only_verified_connor_opens_the_prompt",
+      "requirement": "The installed desktop binding remains silent while arming and opens its exact prompt only for verified Connor."
+    },
+    {
+      "id": "installed-path-exact-confirmation-no-auto-action",
+      "crate": "eevee-desktop",
+      "rust_test": "emergency_failsafe::tests::installed_confirmation_is_exact_recent_and_never_auto_activates",
+      "requirement": "The installed path binds exact confirmation to one challenge, an independently reviewed stress profile, and cannot automatically perform an external action."
+    },
+    {
+      "id": "installed-path-ordinary-voice-not-promoted",
+      "crate": "eevee-desktop",
+      "rust_test": "emergency_failsafe::tests::ordinary_verified_voice_is_never_implicitly_promoted_for_confirmation",
+      "requirement": "An ordinary verified Connor turn cannot become emergency-stress-tested merely because the desktop labels it that way."
+    },
+    {
+      "id": "installed-path-stress-dependency-drift-rejected",
+      "crate": "eevee-desktop",
+      "rust_test": "emergency_failsafe::tests::changed_voiceprint_or_source_receipt_invalidates_stress_authorization",
+      "requirement": "A changed voiceprint or source-classifier receipt invalidates the reviewed emergency stress profile before authorization."
+    },
+    {
+      "id": "installed-stress-receipt-owner-safe-and-bound",
+      "crate": "eevee-desktop",
+      "rust_test": "emergency_failsafe::tests::reviewed_stress_profile_loads_only_for_exact_owner_safe_dependencies",
+      "requirement": "The desktop loads an emergency stress profile only when its owner-safe receipt matches the exact voiceprint, arming calibration, and source calibration."
+    },
+    {
+      "id": "installed-path-cancel",
+      "crate": "eevee-desktop",
+      "rust_test": "emergency_failsafe::tests::installed_confirmation_cancels_immediately_on_verified_no",
+      "requirement": "A verified Connor no immediately cancels the installed confirmation flow."
+    },
+    {
+      "id": "installed-path-playback-rejected",
+      "crate": "eevee-desktop",
+      "rust_test": "emergency_failsafe::tests::installed_playback_language_never_arms",
+      "requirement": "Emergency language from calibrated playback cannot arm the installed desktop path."
+    }
+  ]
+}

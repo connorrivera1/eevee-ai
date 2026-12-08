@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "suite_id": "simulated_voice_control",
+  "description": "Deterministic control-plane scenarios. Real-room audio remains a separate required receipt.",
+  "cases": [
+    {
+      "id": "noise-never-reaches-stt",
+      "rust_test": "pipeline::tests::no_speech_never_reaches_identity_stt_or_cognition",
+      "requirement": "Ambient non-speech is rejected before speaker ID, recognition, or cognition."
+    },
+    {
+      "id": "modular-local-stage-order",
+      "rust_test": "pipeline::tests::pipeline_order_is_local_gate_before_recognition",
+      "requirement": "Noise suppression and local VAD precede speaker, source, STT, and addressee decisions."
+    },
+    {
+      "id": "connor-direct-to-eevee",
+      "rust_test": "pipeline::tests::addressed_connor_turn_reaches_context_and_one_unified_brain",
+      "requirement": "A verified addressed Connor turn reaches exactly one cognition ingress."
+    },
+    {
+      "id": "connor-heard-not-addressed",
+      "rust_test": "awareness::tests::hearing_connor_is_not_permission_to_answer",
+      "requirement": "Hearing Connor alone never grants permission to respond."
+    },
+    {
+      "id": "eevee-name-mentioned-not-invoked",
+      "rust_test": "awareness::tests::name_mention_without_direct_address_stays_silent",
+      "requirement": "Mentioning Eevee as a subject or object is ambient context, not direct address."
+    },
+    {
+      "id": "connor-thinking-aloud",
+      "rust_test": "awareness::tests::thinking_aloud_is_context_and_silence",
+      "requirement": "Thinking aloud is preserved as context and remains silent."
+    },
+    {
+      "id": "connor-to-another-human",
+      "rust_test": "awareness::tests::dialogue_reply_is_human_to_human",
+      "requirement": "Dialogue response structure classifies human-to-human speech."
+    },
+    {
+      "id": "invited-into-existing-conversation",
+      "rust_test": "awareness::tests::verified_invocation_joins_prior_context",
+      "requirement": "Connor can invite Eevee into already observed context without restating it."
+    },
+    {
+      "id": "other-person-says-eevee",
+      "rust_test": "awareness::tests::another_person_saying_eevee_does_not_invite_her",
+      "requirement": "Another speaker cannot address or invite Eevee by saying her name."
+    },
+    {
+      "id": "television-addresses-eevee",
+      "rust_test": "pipeline::tests::television_is_context_but_never_cognition",
+      "requirement": "Playback speech may update local context but never triggers cognition."
+    },
+    {
+      "id": "source-calibration-missing-is-unknown",
+      "crate": "eevee-desktop",
+      "rust_test": "voice_source::tests::absent_calibration_is_explicitly_unknown",
+      "requirement": "An install without reviewed real-room source calibration cannot pretend microphone audio is live room speech."
+    },
+    {
+      "id": "source-calibration-owner-reviewed",
+      "crate": "eevee-desktop",
+      "rust_test": "voice_source::tests::permissive_linked_and_unreviewed_receipts_fail_closed",
+      "requirement": "Only an owner-controlled, reviewed, hash-bound source calibration file may activate classification."
+    },
+    {
+      "id": "source-operating-point-ambiguity",
+      "rust_test": "source::tests::reviewed_operating_point_classifies_and_ambiguity_fails_unknown",
+      "requirement": "The reviewed source operating point classifies separated evidence and maps ambiguous evidence to unknown."
+    },
+    {
+      "id": "source-calibration-feature-parity",
+      "rust_test": "source::tests::feature_extractor_matches_the_calibration_tool_golden_vector",
+      "requirement": "The runtime extractor and offline calibration tool share one fixed 24-dimensional feature contract."
+    },
+    {
+      "id": "source-calibration-exact-window",
+      "rust_test": "source::tests::pcm_classification_uses_the_reviewed_trailing_window_exactly",
+      "requirement": "Runtime classification uses the same empirically selected trailing window regardless of utterance length."
+    },
+    {
+      "id": "calibrated-playback-veto",
+      "crate": "eevee-desktop",
+      "rust_test": "app_action_tests::calibrated_playback_source_vetoes_even_a_verified_voice_match",
+      "requirement": "A calibrated playback verdict vetoes cognition and barge-in even if speaker verification matches Connor."
+    },
+    {
+      "id": "grounded-ambient-interruption-authority",
+      "crate": "eevee-desktop",
+      "rust_test": "app_action_tests::ambient_interruption_requires_verified_owner_and_exact_live_room_evidence",
+      "requirement": "Only same-turn verified Connor plus exact calibrated live-room evidence may ask the ambient interruption reflex for the floor."
+    },
+    {
+      "id": "speaker-verification-uncertain",
+      "rust_test": "awareness::tests::weak_speaker_match_fails_silent",
+      "requirement": "Weak target-speaker evidence resolves to silence."
+    },
+    {
+      "id": "ordinary-disagreement-no-interruption",
+      "rust_test": "interruption::tests::ordinary_disagreement_stays_silent",
+      "requirement": "Factual disagreement alone does not justify interruption."
+    },
+    {
+      "id": "wait-for-natural-pause",
+      "rust_test": "interruption::tests::useful_nonurgent_intervention_waits_for_a_pause",
+      "requirement": "Useful nonurgent intervention waits for a pause."
+    },
+    {
+      "id": "immediate-high-consequence-interruption",
+      "rust_test": "interruption::tests::high_consequence_can_interrupt_immediately",
+      "requirement": "High-confidence high-consequence evidence can trigger an immediate reflex."
+    },
+    {
+      "id": "emergency-armed-reflex-silent",
+      "rust_test": "interruption::tests::emergency_armed_state_suppresses_even_an_immediate_reflex",
+      "requirement": "Silent emergency arming suppresses ordinary reflex interruptions; only its separate verified confirmation protocol may speak."
+    },
+    {
+      "id": "recent-interruption-penalty",
+      "rust_test": "interruption::tests::recent_interruptions_raise_the_effective_threshold",
+      "requirement": "Recent interruptions make another interruption harder."
+    },
+    {
+      "id": "installed-uncalibrated-interruption-silent",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::installed_uncalibrated_reflex_never_interrupts",
+      "requirement": "The installed path cannot interrupt without an owner-reviewed real-room operating point."
+    },
+    {
+      "id": "interruption-calibration-owner-reviewed-and-derivation-bound",
+      "rust_test": "interruption::tests::installed_calibration_requires_owner_reviewed_real_room_scenarios",
+      "requirement": "An interruption policy loads only from reviewed real-room scenario coverage with canonical recording, acceptance, trial-set, and derivation digests."
+    },
+    {
+      "id": "installed-interruption-reserves-penalty",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::installed_calibrated_reflex_allows_only_threshold_decisions_and_records_penalty",
+      "requirement": "The installed deterministic reflex alone grants the floor and atomically raises the recent-interruption penalty."
+    },
+    {
+      "id": "installed-emergency-arm-suppresses-interruption",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::installed_reflex_cannot_break_silent_emergency_arming",
+      "requirement": "The installed interruption path cannot reveal or disrupt silent emergency arming."
+    },
+    {
+      "id": "ambient-destructive-intent-cue",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::ambient_classifier_accepts_only_explicit_imminent_destructive_intent",
+      "requirement": "Explicit imminent protected-branch rewrites and production-data destruction produce a narrow categorical reflex cue."
+    },
+    {
+      "id": "ambient-destructive-intent-negative-cases",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::ambient_classifier_prefers_silence_for_negation_questions_and_discussion",
+      "requirement": "Negation, questions, discussion, uncertainty, and feature-branch work remain silent."
+    },
+    {
+      "id": "streaming-destructive-cue-stability",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::streaming_cue_must_survive_a_monotonic_transcript_revision",
+      "requirement": "A mid-sentence destructive cue must survive two monotonic local transcript hypotheses; a retraction or semantic rewrite remains silent."
+    },
+    {
+      "id": "streaming-interruption-one-shot-continuation",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::streaming_grant_is_immediate_one_shot_and_bound_to_the_final_cue",
+      "requirement": "An immediate streaming reflex produces one opaque backend grant bound to the same final cue and cannot be replayed."
+    },
+    {
+      "id": "streaming-interruption-waits-after-recent-penalty",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::streaming_grants_expire_and_soft_scores_wait_for_the_real_pause",
+      "requirement": "Streaming grants expire; a recency-penalized soft score stays silent mid-sentence and may speak only after a real endpoint supplies a pause."
+    },
+    {
+      "id": "ambient-cue-cannot-bypass-calibration",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::ambient_semantic_cue_cannot_bypass_missing_real_room_calibration",
+      "requirement": "A semantic cue cannot speak or reach cognition without an owner-reviewed real-room interruption receipt."
+    },
+    {
+      "id": "ambient-reflex-reserves-social-penalty",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::reviewed_reflex_can_buy_time_then_reserves_the_social_penalty",
+      "requirement": "A reviewed destructive-intent interruption uses a canonical reflex phrase and atomically raises the next interruption threshold."
+    },
+    {
+      "id": "ambient-destructive-cue-silent-while-emergency-armed",
+      "crate": "eevee-desktop",
+      "rust_test": "interruption_reflex::tests::ambient_destructive_cue_stays_silent_while_emergency_is_armed",
+      "requirement": "Even explicit destructive intent cannot reveal or bypass the silent emergency-armed protocol."
+    },
+    {
+      "id": "unified-interruption-participation-state",
+      "crate": "eevee-desktop",
+      "rust_test": "ambient_voice::tests::calibrated_interruption_permission_updates_the_unified_participation_state_once",
+      "requirement": "The calibrated reflex updates the one unified ambient participation state instead of creating a separate assistant."
+    },
+    {
+      "id": "unified-interruption-state-fails-silent-in-emergency",
+      "crate": "eevee-desktop",
+      "rust_test": "ambient_voice::tests::interruption_permission_cannot_break_silent_emergency_arming",
+      "requirement": "The unified participation gate refuses interruption permission while emergency arming is silent."
+    },
+    {
+      "id": "emergency-overlay-preserves-addressee-continuity",
+      "crate": "eevee-desktop",
+      "rust_test": "emergency_failsafe::tests::ordinary_emergency_check_preserves_the_live_addressee_exchange",
+      "requirement": "An ordinary inactive emergency check cannot erase the live addressee state needed for Connor's next conversational turn."
+    },
+    {
+      "id": "emergency-disarm-closes-stale-addressee-session",
+      "rust_test": "awareness::tests::disarming_an_emergency_closes_the_stale_participation_session",
+      "requirement": "Leaving a real emergency overlay closes any pre-emergency addressed session instead of reusing stale response authority."
+    },
+    {
+      "id": "sparse-micro-responses",
+      "rust_test": "interruption::tests::micro_responses_are_sparse_and_only_inside_an_exchange",
+      "requirement": "Micro-responses are sparse and limited to addressed or invited exchanges."
+    },
+    {
+      "id": "connor-barge-in",
+      "rust_test": "interruption::tests::confirmed_connor_barge_in_stops_and_marks_unheard_audio",
+      "requirement": "Confirmed Connor speech stops TTS and marks the unheard suffix."
+    },
+    {
+      "id": "false-barge-in-rejection",
+      "rust_test": "interruption::tests::cough_tv_and_other_speaker_do_not_stop_tts",
+      "requirement": "Coughs, playback, and another speaker do not stop TTS."
+    },
+    {
+      "id": "rolling-context-expires",
+      "rust_test": "retention::tests::rolling_context_ages_out",
+      "requirement": "Ambient context automatically ages out."
+    },
+    {
+      "id": "raw-audio-never-durable",
+      "rust_test": "retention::tests::raw_audio_can_never_be_promoted",
+      "requirement": "Raw ambient audio cannot be promoted to durable memory."
+    },
+    {
+      "id": "other-person-consent-gate",
+      "rust_test": "retention::tests::other_people_require_resolved_consent_before_durable_memory",
+      "requirement": "Other people's speech cannot become durable memory without resolved consent."
+    },
+    {
+      "id": "withdrawn-consent-purges-context",
+      "rust_test": "retention::tests::withdrawing_consent_discards_other_people_context_only",
+      "requirement": "Withdrawing consent removes ordinary other-person context without deleting Connor's context."
+    },
+    {
+      "id": "explicit-bounded-consent-does-not-open-microphone",
+      "crate": "eevee-desktop",
+      "rust_test": "ambient_voice::tests::consent_is_default_deny_bounded_and_does_not_start_a_microphone",
+      "requirement": "Ambient consent requires both confirmations, expires within a bound, and never starts a microphone."
+    },
+    {
+      "id": "consented-conversation-joins-on-invitation",
+      "crate": "eevee-desktop",
+      "rust_test": "ambient_voice::tests::explicit_consent_allows_human_conversation_context_when_invited",
+      "requirement": "Consented human dialogue keeps speaker provenance and becomes available only when Connor invites E.E.V.E. in."
+    },
+    {
+      "id": "unknown-source-cannot-borrow-consent",
+      "crate": "eevee-desktop",
+      "rust_test": "ambient_voice::tests::unknown_audio_source_cannot_borrow_human_consent",
+      "requirement": "Unknown or playback-like audio cannot borrow a live-room human consent session."
+    },
+    {
+      "id": "playback-and-weak-source-never-enter-cognition-context",
+      "crate": "eevee-desktop",
+      "rust_test": "ambient_voice::tests::playback_and_weak_source_transcripts_never_reach_later_cognition",
+      "requirement": "Locally retained playback and weak-source transcripts cannot be laundered into a later addressed cognition turn."
+    },
+    {
+      "id": "ambient-consent-withdrawal-and-expiry",
+      "crate": "eevee-desktop",
+      "rust_test": "ambient_voice::tests::withdrawal_and_expiry_purge_other_people_context",
+      "requirement": "Withdrawal and expiry immediately remove consented other-person context."
+    }
+  ]
+}

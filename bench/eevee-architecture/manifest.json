@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "suite_id": "stable_codex_sol_architecture",
+  "crate": "eevee-runtime",
+  "description": "Executable architecture acceptance for one persistent E.E.V.E.E. with task-scoped Codex/GPT-5.6 Sol capability.",
+  "environment": {
+    "stable": true,
+    "name": "eevee-codex-sol-mock-and-local-fixtures-v1",
+    "version": "1",
+    "real_remote_model_called": false,
+    "real_deployment_enabled": false,
+    "real_customer_messages_enabled": false
+  },
+  "cases": [
+    {
+      "id": "normal-task-local",
+      "crate": "eevee-intelligence",
+      "rust_test": "tests::ordinary_work_stays_on_the_local_primary",
+      "requirement": "E.E.V.E.E. handles an ordinary task locally without invoking deep capability."
+    },
+    {
+      "id": "difficult-task-escalates",
+      "crate": "eevee-intelligence",
+      "rust_test": "tests::expert_advises_but_the_primary_still_speaks",
+      "requirement": "A genuinely difficult task invokes deep capability while E.E.V.E.E. still owns the final answer."
+    },
+    {
+      "id": "no-unnecessary-sol",
+      "crate": "eevee-intelligence",
+      "rust_test": "tests::moderate_work_does_not_unnecessarily_invoke_deep_capability",
+      "requirement": "Moderate work with adequate local confidence does not invoke Sol unnecessarily."
+    },
+    {
+      "id": "separate-codex-contexts",
+      "crate": "eevee-agents",
+      "rust_test": "codex::tests::simultaneous_tasks_receive_distinct_persisted_codex_sessions",
+      "requirement": "Simultaneous tasks receive distinct persisted Codex session contexts."
+    },
+    {
+      "id": "repository-write-isolation",
+      "crate": "eevee-desktop",
+      "rust_test": "deputy_reconciliation::tests::host_managed_codex_worktree_is_real_clean_and_integrated",
+      "requirement": "A Codex writing task receives a real host-created linked worktree; its clean commit is typed, verified, integrated, and only then cleaned without mutating the owner checkout early."
+    },
+    {
+      "id": "task-reason-durable",
+      "rust_test": "deputy::tests::task_ledger_remembers_why_work_exists_and_survives_round_trip",
+      "requirement": "The task ledger remembers why work exists, its context, criteria, branch, and worktree."
+    },
+    {
+      "id": "conversation-responsive-during-sol",
+      "crate": "eevee-intelligence",
+      "rust_test": "tests::a_long_deep_capability_turn_does_not_block_local_conversation",
+      "requirement": "Local conversation remains responsive while a long deep-capability turn is in flight."
+    },
+    {
+      "id": "task-state-survives-restart",
+      "rust_test": "deputy::tests::exact_provider_session_survives_restart_lineage_for_resume",
+      "requirement": "Task state and its exact provider session survive restart lineage."
+    },
+    {
+      "id": "resume-correct-codex-session",
+      "crate": "eevee-agents",
+      "rust_test": "codex::tests::resume_uses_the_exact_session_without_restarting_a_new_thread",
+      "requirement": "Resume targets the exact persisted Codex session rather than the most recent or a new thread."
+    },
+    {
+      "id": "integrate-capability-result",
+      "rust_test": "deputy::tests::capability_result_enters_goal_ledger_before_it_is_reportable",
+      "requirement": "Capability output, artifacts, session, and verification state enter E.E.V.E.E.'s ledger before reporting."
+    },
+    {
+      "id": "execution-jargon-hidden",
+      "rust_test": "messaging::tests::deep_capability_metadata_is_hidden_from_normal_updates",
+      "requirement": "Normal owner-facing updates never expose task, model, provider, or orchestration jargon."
+    },
+    {
+      "id": "natural-backlog",
+      "rust_test": "messaging::tests::backlog_state_is_spoken_naturally_without_execution_structure",
+      "requirement": "E.E.V.E.E. describes backlog state in natural plain English."
+    },
+    {
+      "id": "qwen-max-not-required",
+      "crate": "eevee-intelligence",
+      "rust_test": "tests::active_architecture_requires_no_qwen_max_backend",
+      "requirement": "Qwen3.8-Max is absent from and unnecessary to the active deep-capability configuration."
+    },
+    {
+      "id": "meridian-verified-integration",
+      "crate": "eevee-desktop",
+      "rust_test": "deputy_reconciliation::tests::exact_candidate_fast_forwards_verifies_then_cleans_only_after_ledger_marker",
+      "requirement": "A Meridian-class coding result integrates, verifies, commits its ledger marker, and only then cleans isolated state; the full incident flow remains covered by stable_mymeridian_incidents."
+    }
+  ]
+}

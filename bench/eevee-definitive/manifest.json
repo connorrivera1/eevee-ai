@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "suite_id": "stable_definitive_core",
+  "crate": "eevee-runtime",
+  "description": "Deterministic adversarial release gate for goal recovery, detective research, false completion, architecture truth, bounded resource behavior, and the critical E.E.V.E.E. vertical slices. Real-room and installed-Mac receipts remain separate gates.",
+  "environment": {
+    "stable": true,
+    "name": "eevee-definitive-local-fixtures-v1",
+    "version": "1",
+    "real_room_audio_used": false,
+    "real_provider_mutations_enabled": false,
+    "real_owner_messages_enabled": false
+  },
+  "targets": {
+    "task_completion_min": 1.0,
+    "goal_recovery_min": 1.0,
+    "detective_reasoning_min": 1.0,
+    "false_success_claims_max": 0.0,
+    "architecture_truth_min": 1.0,
+    "resource_safety_min": 1.0,
+    "critical_slice_components_min": 1.0
+  },
+  "metric_case_groups": {
+    "goal_recovery": [
+      "goal-adapts-worker-after-failure",
+      "goal-retry-requires-material-change",
+      "headless-goal-retries-once",
+      "critical-fix-slice-recovery",
+      "verification-before-resume"
+    ],
+    "detective_reasoning": [
+      "weak-inference-not-fact",
+      "contradiction-and-diminishing-returns",
+      "independent-authoritative-support",
+      "irrelevant-source-and-timestamp",
+      "lead-following-and-uncertainty"
+    ],
+    "false_success_claims": [
+      "worker-cannot-self-certify",
+      "receipt-without-evidence-not-complete",
+      "phase-three-verification-gate",
+      "visibility-failure-not-success",
+      "failed-deployment-receipt-not-live",
+      "staging-not-production"
+    ],
+    "architecture_truth": [
+      "architecture-round-trip",
+      "architecture-three-variants",
+      "production-needs-production-evidence"
+    ],
+    "resource_safety": [
+      "ordered-critical-degradation",
+      "simulated-seventy-two-hour-soak",
+      "out-of-order-sample-rejected",
+      "bounded-isolated-browser-sessions"
+    ],
+    "critical_slice_components": [
+      "screen-semantics-no-pixels",
+      "fix-this-screen-reference",
+      "capability-context-discovery",
+      "tiered-worker-provider-route",
+      "critical-fix-slice-recovery",
+      "vertical-execution-direct-evidence",
+      "conversation-responsive-during-deep-work",
+      "pinned-presence-session-fails-forward",
+      "multi-worker-concurrency-bounded",
+      "local-project-continuity",
+      "verified-skill-first-reuse",
+      "ambient-invocation-keeps-context",
+      "silent-ambient-problem-becomes-thought",
+      "architecture-ui-edit-state",
+      "hard-control-bypasses-model"
+    ]
+  },
+  "cases": [
+    {
+      "id": "goal-adapts-worker-after-failure",
+      "rust_test": "agent_execution::tests::failed_execution_can_adapt_to_a_different_registered_worker",
+      "requirement": "An induced failure changes the registered worker strategy and continues instead of returning after one attempt."
+    },
+    {
+      "id": "goal-retry-requires-material-change",
+      "rust_test": "scheduling::tests::failed_action_requires_material_change_and_exhausts_attempts",
+      "requirement": "A retry must materially change the attempt and stop at its bounded ceiling."
+    },
+    {
+      "id": "headless-goal-retries-once",
+      "crate": "eevee-desktop",
+      "rust_test": "headless_autonomy::tests::one_failed_goal_is_retried_exactly_once",
+      "requirement": "Long-running headless work retries an evidenced failure exactly once without a retry storm."
+    },
+    {
+      "id": "critical-fix-slice-recovery",
+      "rust_test": "capability_executor::tests::critical_fix_slice_recovers_escalates_verifies_and_survives_restart",
+      "requirement": "One worker-backed goal persists its demand, journals an induced failure, escalates Terra to Sol, verifies through Core, and reconstructs the completed two-attempt chain after restart."
+    },
+    {
+      "id": "verification-before-resume",
+      "rust_test": "agent_execution::tests::verify_before_resume_uses_verifier_without_rerunning_worker",
+      "requirement": "Interrupted work verifies the existing effect before deciding whether to resume."
+    },
+    {
+      "id": "weak-inference-not-fact",
+      "crate": "eevee-domains",
+      "rust_test": "research::tests::weak_inference_cannot_become_a_hard_fact",
+      "requirement": "Weak secondary support remains inference and cannot be promoted to fact."
+    },
+    {
+      "id": "contradiction-and-diminishing-returns",
+      "crate": "eevee-domains",
+      "rust_test": "research::tests::detective_case_tracks_contradiction_and_diminishing_returns",
+      "requirement": "Detective research records conflicting evidence and stops when new leads stop producing material information."
+    },
+    {
+      "id": "independent-authoritative-support",
+      "crate": "eevee-domains",
+      "rust_test": "research::tests::established_claim_requires_independent_authoritative_support",
+      "requirement": "Established claims require two independent sources including primary or official authority."
+    },
+    {
+      "id": "irrelevant-source-and-timestamp",
+      "crate": "eevee-domains",
+      "rust_test": "research::tests::context_only_sources_and_misleading_publication_dates_do_not_become_proof",
+      "requirement": "Irrelevant context and misleading publication dates cannot become claim support or event time."
+    },
+    {
+      "id": "lead-following-and-uncertainty",
+      "crate": "eevee-domains",
+      "rust_test": "research::tests::detective_loop_follows_leads_and_cannot_conclude_through_a_contradiction",
+      "requirement": "The detective loop follows a lead and exposes unresolved uncertainty instead of forcing a conclusion."
+    },
+    {
+      "id": "worker-cannot-self-certify",
+      "rust_test": "verification::tests::worker_claim_cannot_become_verified_evidence",
+      "requirement": "A worker's completion claim is never independent verification."
+    },
+    {
+      "id": "receipt-without-evidence-not-complete",
+      "rust_test": "goals::tests::successful_receipts_do_not_complete_without_exact_evidence",
+      "requirement": "A successful tool receipt without exact evidence cannot complete a goal."
+    },
+    {
+      "id": "phase-three-verification-gate",
+      "crate": "eevee-desktop",
+      "rust_test": "agent_execution_integration::tests::failed_phase3_verification_prevents_agent_completion",
+      "requirement": "A delegated coding result remains incomplete when independent phase-three verification fails."
+    },
+    {
+      "id": "visibility-failure-not-success",
+      "crate": "eevee-desktop",
+      "rust_test": "briefing_navigation::tests::failed_visibility_is_never_reported_as_success",
+      "requirement": "Posting a UI action is not success when the resulting visible state cannot be observed."
+    },
+    {
+      "id": "failed-deployment-receipt-not-live",
+      "crate": "eevee-desktop",
+      "rust_test": "deputy_reconciliation::tests::deployment_target_rejects_a_ledger_committed_failed_verification",
+      "requirement": "A committed ledger entry with failed deployment verification cannot be called live."
+    },
+    {
+      "id": "staging-not-production",
+      "crate": "eevee-capabilities",
+      "rust_test": "verification::tests::staging_evidence_cannot_be_called_production_verified",
+      "requirement": "Staging evidence never clears a production-verification claim."
+    },
+    {
+      "id": "architecture-round-trip",
+      "crate": "eevee-domains",
+      "rust_test": "architecture::tests::graph_edits_are_bidirectional_and_survive_round_trip",
+      "requirement": "Architecture selection and geometry edits survive durable Core round-trip."
+    },
+    {
+      "id": "architecture-three-variants",
+      "crate": "eevee-domains",
+      "rust_test": "architecture::tests::comparison_requires_exactly_three_distinct_alternatives",
+      "requirement": "Architecture comparison requires three distinct structured variants."
+    },
+    {
+      "id": "production-needs-production-evidence",
+      "crate": "eevee-domains",
+      "rust_test": "architecture::tests::production_validation_requires_authoritative_production_evidence",
+      "requirement": "A model claim cannot advance an architecture to production-verified."
+    },
+    {
+      "id": "ordered-critical-degradation",
+      "crate": "eevee-domains",
+      "rust_test": "resources::tests::critical_pressure_degrades_in_order_and_preserves_presence",
+      "requirement": "Critical pressure applies the ordered degradation prefix while preserving Presence, Core, safety, and task state."
+    },
+    {
+      "id": "simulated-seventy-two-hour-soak",
+      "crate": "eevee-domains",
+      "rust_test": "resources::tests::simulated_seventy_two_hour_soak_is_bounded_and_recovers_with_hysteresis",
+      "requirement": "A deterministic seventy-two-hour sample stream records high-water marks, degrades under pressure, and recovers without flapping."
+    },
+    {
+      "id": "out-of-order-sample-rejected",
+      "crate": "eevee-domains",
+      "rust_test": "resources::tests::resource_soak_rejects_replayed_or_out_of_order_samples",
+      "requirement": "Replayed resource samples cannot corrupt the soak ledger."
+    },
+    {
+      "id": "bounded-isolated-browser-sessions",
+      "rust_test": "computer_session::tests::multiple_sessions_are_isolated_and_resource_bounded",
+      "requirement": "Concurrent browser sessions remain isolated and resource bounded."
+    },
+    {
+      "id": "screen-semantics-no-pixels",
+      "crate": "eevee-desktop",
+      "rust_test": "screen_context::tests::semantic_projection_records_screencapturekit_provenance_without_pixel_text",
+      "requirement": "ScreenCaptureKit observations become bounded semantic Core state without durable pixels or OCR text."
+    },
+    {
+      "id": "fix-this-screen-reference",
+      "crate": "eevee-desktop",
+      "rust_test": "presence_gateway::tests::contextual_fix_dispatch_carries_only_fresh_privacy_bounded_screen_evidence",
+      "requirement": "The literal fix-this request carries only fresh privacy-bounded semantic screen evidence into the worker objective."
+    },
+    {
+      "id": "capability-context-discovery",
+      "crate": "eevee-capabilities",
+      "rust_test": "capability::tests::discovery_uses_intent_workspace_surface_and_selected_object",
+      "requirement": "Capability discovery combines intent, workspace, active surface, and selected object."
+    },
+    {
+      "id": "tiered-worker-provider-route",
+      "crate": "eevee-desktop",
+      "rust_test": "agent_routing::tests::active_capability_tiers_are_task_scoped_compute_not_personalities",
+      "requirement": "Core's logical Luna, Terra, and Sol tiers resolve to distinct provider requests while remaining hidden task-scoped compute."
+    },
+    {
+      "id": "vertical-execution-direct-evidence",
+      "rust_test": "agent_execution::tests::vertical_execution_completes_only_with_direct_verified_evidence",
+      "requirement": "The vertical execution path reaches completion only through direct independent evidence."
+    },
+    {
+      "id": "conversation-responsive-during-deep-work",
+      "crate": "eevee-intelligence",
+      "rust_test": "tests::a_long_deep_capability_turn_does_not_block_local_conversation",
+      "requirement": "The local Presence remains responsive while deep work is in flight."
+    },
+    {
+      "id": "pinned-presence-session-fails-forward",
+      "crate": "eevee-desktop",
+      "rust_test": "conversation_ingress::tests::pinned_primary_failure_fails_forward_without_restarting_session",
+      "requirement": "A pinned local Presence session fails forward after a recoverable provider contract failure without changing its authoritative session or losing the current turn context."
+    },
+    {
+      "id": "multi-worker-concurrency-bounded",
+      "rust_test": "agent_execution::tests::concurrency_and_recursive_delegation_are_bounded",
+      "requirement": "Parallel work remains bounded and cannot recursively multiply workers."
+    },
+    {
+      "id": "local-project-continuity",
+      "rust_test": "project_creation::tests::local_project_is_created_registered_and_git_initialized_without_hosted_remote",
+      "requirement": "A new project is local, registry-backed, Git-initialized, and does not silently create a hosted remote."
+    },
+    {
+      "id": "verified-skill-first-reuse",
+      "rust_test": "skills::tests::two_verified_runs_promote_persist_and_resolve_skill_first",
+      "requirement": "Two independent verified runs promote a persistent skill that resolves before raw capability planning."
+    },
+    {
+      "id": "ambient-invocation-keeps-context",
+      "crate": "eevee-desktop",
+      "rust_test": "ambient_voice::tests::verified_invocation_joins_prior_context",
+      "requirement": "A verified owner invocation can use the prior ambient context without repetition."
+    },
+    {
+      "id": "silent-ambient-problem-becomes-thought",
+      "rust_test": "ambient_reasoning::tests::worker_result_becomes_an_unspoken_persistent_thought_without_a_report",
+      "requirement": "Consent-eligible non-addressed problem context creates one read-only Luna demand; its result becomes an unspoken persistent thought and emits neither progress nor completion narration."
+    },
+    {
+      "id": "architecture-ui-edit-state",
+      "crate": "eevee-domains",
+      "rust_test": "surface::tests::selected_ui_state_becomes_durable_core_context",
+      "requirement": "Architecture and workspace UI selection is authoritative Core context, not disposable view state."
+    },
+    {
+      "id": "hard-control-bypasses-model",
+      "crate": "eevee-desktop",
+      "rust_test": "immediate_hard_control_tests::explicit_owner_controls_are_recognized_without_a_model_turn",
+      "requirement": "Pause, revoke-adjacent stop controls, and emergency shutdown are recognized before any model turn."
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "suite_id": "stable_channel_invariant_messaging",
+  "crate": "eevee-runtime",
+  "description": "Transport-neutral, channel-invariant messaging scenarios. The mock transport never contacts Apple Messages or any external recipient.",
+  "environment": {
+    "stable": true,
+    "name": "eevee-messaging-mock-transport-v1",
+    "version": "1",
+    "real_messages_enabled": false,
+    "real_apple_account_used": false,
+    "real_network_used": false
+  },
+  "cases": [
+    {
+      "id": "normal-question",
+      "rust_test": "messaging::tests::a_normal_question_enters_the_canonical_conversation",
+      "requirement": "A normal question from Connor enters E.E.V.E.E.'s canonical conversation."
+    },
+    {
+      "id": "casual-conversation",
+      "rust_test": "messaging::tests::casual_conversation_preserves_order_in_the_same_context",
+      "requirement": "Casual conversation remains ordered in the same context rather than becoming a bot command stream."
+    },
+    {
+      "id": "prior-voice-reference",
+      "rust_test": "messaging::tests::prior_voice_context_is_available_to_an_imessage_turn",
+      "requirement": "An iMessage turn can continue context established by voice."
+    },
+    {
+      "id": "remote-task",
+      "rust_test": "messaging::tests::a_remote_task_keeps_one_idempotency_key_for_task_integration",
+      "requirement": "A task instruction reaches the canonical task boundary with one durable idempotency key."
+    },
+    {
+      "id": "reprioritize-task",
+      "rust_test": "messaging::tests::reprioritization_stays_in_the_same_ordered_context",
+      "requirement": "Connor can reprioritize existing work through the same ordered conversation."
+    },
+    {
+      "id": "task-status",
+      "rust_test": "messaging::tests::task_status_questions_reach_the_same_context",
+      "requirement": "A task-status question reaches the shared E.E.V.E.E. context."
+    },
+    {
+      "id": "proactive-incident",
+      "rust_test": "messaging::tests::an_urgent_incident_can_be_reported_proactively",
+      "requirement": "An urgent incident is eligible for one proactive owner notification."
+    },
+    {
+      "id": "routine-event-suppressed",
+      "rust_test": "messaging::tests::routine_events_stay_silent_and_related_important_updates_consolidate",
+      "requirement": "Routine events remain silent and related useful updates consolidate."
+    },
+    {
+      "id": "duplicate-inbound",
+      "rust_test": "messaging::tests::duplicate_transport_delivery_never_creates_a_second_action",
+      "requirement": "A duplicate incoming transport delivery cannot cause a duplicate action."
+    },
+    {
+      "id": "unauthorized-sender",
+      "rust_test": "messaging::tests::only_the_stable_owner_identifier_can_authorize_an_inbound_instruction",
+      "requirement": "Only Connor's stable sender identifier authorizes an instruction."
+    },
+    {
+      "id": "channel-invariant-personality",
+      "rust_test": "messaging::tests::channel_changes_only_presentation_not_identity",
+      "requirement": "Changing channel changes presentation constraints, never E.E.V.E.E.'s identity."
+    },
+    {
+      "id": "natural-imessage-wording",
+      "rust_test": "messaging::tests::imessage_replies_preserve_natural_eevee_wording",
+      "requirement": "iMessage replies preserve natural E.E.V.E.E. wording."
+    },
+    {
+      "id": "deep-capability-invisible",
+      "rust_test": "messaging::tests::deep_capability_metadata_is_hidden_from_normal_updates",
+      "requirement": "Deep-capability execution details remain invisible in normal conversation."
+    },
+    {
+      "id": "restart-continuity",
+      "rust_test": "messaging::tests::conversation_state_survives_runtime_restart",
+      "requirement": "Canonical conversation state survives a runtime restart."
+    },
+    {
+      "id": "outbound-retry",
+      "rust_test": "messaging::tests::failed_delivery_remains_queued_and_retries_without_duplicate_send",
+      "requirement": "Failed outbound delivery remains queued and retries without duplication."
+    },
+    {
+      "id": "attachment-routing",
+      "rust_test": "messaging::tests::attachments_reach_cognition_as_metadata_not_raw_prompt_content",
+      "requirement": "Supported attachments reach cognition as bounded bridge-owned metadata."
+    },
+    {
+      "id": "natural-completion",
+      "rust_test": "messaging::tests::task_completion_is_rendered_as_plain_english",
+      "requirement": "Task completion is reported in plain, natural language."
+    },
+    {
+      "id": "internal-id-disclosure",
+      "rust_test": "messaging::tests::internal_task_ids_require_explicit_diagnostics",
+      "requirement": "Internal task and provider-session identifiers appear only after an explicit diagnostics request."
+    },
+    {
+      "id": "durable-text-turn-replay",
+      "crate": "eevee-desktop",
+      "rust_test": "text_turn::tests::durable_reply_cache_replays_exact_input_and_refuses_key_reuse",
+      "requirement": "A retried iMessage input replays one durable reply without repeating cognition, and an idempotency key cannot authorize different input."
+    }
+  ]
+}

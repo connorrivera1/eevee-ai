@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "status": "unreviewed",
+  "trial_set_sha256": null,
+  "reviewed_at_unix_ms": null,
+  "reviewed_by_owner": false,
+  "thresholds": {
+    "minimum_owner_acceptance_accuracy_bps": 9800,
+    "minimum_non_owner_rejection_accuracy_bps": 10000,
+    "minimum_playback_rejection_accuracy_bps": 10000
+  }
+}
