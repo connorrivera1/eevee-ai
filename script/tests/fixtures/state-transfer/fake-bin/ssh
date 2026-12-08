@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+while [[ "${1:-}" == -* ]]; do
+  if [[ "$1" == "-o" ]]; then shift 2; else shift; fi
+done
+shift
+command_text="$*"
+
+case "$command_text" in
+  *'/usr/bin/printf %s "$HOME"'*)
+    printf '%s' "$FAKE_REMOTE_HOME"
+    ;;
+  *'/bin/df -Pk'*)
+    printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+    printf '/dev/fake 999999999 1 999999998 1%% /\n'
+    ;;
+  *'/usr/bin/pgrep -x '*)
+    exit 1
+    ;;
+  *'/bin/launchctl list'*)
+    exit 0
+    ;;
+  *'/usr/bin/tee '*)
+    /bin/cat >/dev/null
+    ;;
+  *)
+    exit 0
+    ;;
+esac

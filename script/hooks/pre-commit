@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Run the gates the build script runs, on the files actually staged.
+#
+# Written after a night of committing changes that passed the check I happened
+# to run and failed the one I did not: a dropped guard clause the tests would
+# have caught, a rustfmt diff, twice an unused import left behind by a rewrite.
+# Every one was found by something else afterwards. Discipline was not the
+# missing piece; the gate was.
+#
+# Deliberately only what is FAST and only what is STAGED. A pre-commit hook
+# that runs the whole workspace is a hook people learn to skip with --no-verify,
+# and a skipped gate is worse than none because it feels like cover.
+set -uo pipefail
+staged() { git diff --cached --name-only --diff-filter=ACM; }
+fail=0
+
+rust=$(staged | grep -E '\.rs$' || true)
+if [ -n "$rust" ]; then
+  bad=$(printf '%s\n' $rust | xargs -I{} sh -c 'rustfmt --edition 2024 --check "{}" >/dev/null 2>&1 || echo "{}"')
+  if [ -n "$bad" ]; then
+    echo "pre-commit: rustfmt would change these staged files:"; printf '  %s\n' $bad
+    echo "  fix: rustfmt --edition 2024 $bad"; fail=1
+  fi
+fi
+
+ui=$(staged | grep -E '^apps/desktop/ui/src/.*\.(ts|tsx)$' || true)
+if [ -n "$ui" ]; then
+  ( cd apps/desktop/ui && npx tsc --noEmit ) || { echo "pre-commit: tsc failed"; fail=1; }
+  ( cd apps/desktop/ui && npx eslint $(printf '%s\n' $ui | sed 's|^apps/desktop/ui/||') --max-warnings 0 ) \
+    || { echo "pre-commit: eslint failed"; fail=1; }
+fi
+
+# A `mod X;` whose file is not going in with it.
+#
+# Written after `main` spent a day unable to compile. `git add` on one shared
+# .rs file swept in another agent's in-flight lines, so `mod ambient_vision_tick;`
+# was committed while ambient_vision_tick.rs stayed untracked — and every local
+# build kept working, because the working tree had the file. Nothing noticed
+# until a clean checkout was tried. See docs/MAIN-DOES-NOT-BUILD.md.
+#
+# Only checks staged files, and only the declaration it can resolve cheaply:
+# a sibling `X.rs` or `X/mod.rs` next to the declaring file. `mod` inside a
+# `#[cfg(test)]` block or an inline `mod X { ... }` is skipped.
+if [ -n "$rust" ]; then
+  for file in $rust; do
+    dir=$(dirname "$file")
+    mods=$(git show ":$file" 2>/dev/null \
+      | grep -oE '^[[:space:]]*(pub(\([^)]*\))?[[:space:]]+)?mod[[:space:]]+[a-z_][a-z0-9_]*[[:space:]]*;' \
+      | grep -oE '[a-z_][a-z0-9_]*[[:space:]]*;$' | tr -d ' ;')
+    for m in $mods; do
+      # Tracked in HEAD, or staged in this commit — either is fine.
+      if git cat-file -e "HEAD:$dir/$m.rs" 2>/dev/null; then continue; fi
+      if git cat-file -e "HEAD:$dir/$m/mod.rs" 2>/dev/null; then continue; fi
+      if git diff --cached --name-only | grep -qxE "$dir/$m\.rs|$dir/$m/mod\.rs"; then continue; fi
+      echo "pre-commit: $file declares 'mod $m;' but $dir/$m.rs is neither tracked nor staged."
+      echo "  This is how main stopped compiling. Stage the module too, or drop the declaration."
+      fail=1
+    done
+  done
+fi
+
+[ "$fail" -eq 0 ] || { echo "pre-commit: refusing the commit (use --no-verify only if you mean it)"; exit 1; }
+exit 0

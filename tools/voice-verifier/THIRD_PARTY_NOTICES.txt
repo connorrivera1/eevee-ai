@@ -1,0 +1,22 @@
+EEVEE voice-verifier third-party notices
+
+sherpa-onnx 1.13.4
+Copyright the sherpa-onnx contributors.
+License: Apache License 2.0.
+Source: https://github.com/k2-fsa/sherpa-onnx
+
+WeSpeaker English VoxCeleb ResNet34 LM model
+Copyright the WeSpeaker contributors.
+License: Apache License 2.0.
+Source: https://github.com/wenet-e2e/wespeaker
+Release artifact: https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models
+
+NumPy 2.5.1
+Copyright the NumPy developers.
+License: BSD-3-Clause and bundled component licenses.
+Source: https://github.com/numpy/numpy
+
+PyInstaller is used only to produce the bundled executable and is not itself
+imported by the running verifier. Its bootloader is licensed under the
+PyInstaller bootloader exception described by the project.
+Source: https://github.com/pyinstaller/pyinstaller

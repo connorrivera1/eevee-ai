@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "status": "promoted",
+  "adapter": {
+    "name": "adapters-presence-lfm25-v30-full-balanced-1100",
+    "release_tag": "presence-v30",
+    "release_asset": "eevee-presence-v30-portable.tar.gz",
+    "archive_sha256": "f9834ca26845f8f0f368f8f0f39e6dcb1f74eff9d8200070dbe7a4fca99e7e4e",
+    "weights_sha256": "0124ec1c3000b1f68352ce0c6bbce63f4e8769abcb36ace84d5df1cb9351142e",
+    "config_sha256": "6d2d984b3fb6632c0c72bae87a0162c2da8497620de47367aeecc178ce488dcd",
+    "candidate_receipt_sha256": "b3eccc3f7f8ca4e992907a4cae1f635509c840a7b59f851ffc67845eaf08b773",
+    "promotion_receipt_sha256": "b04057a6014f079900841b673c9454c0d887b55ec77733820a1ec840a2d0ee11"
+  },
+  "foundation": {
+    "repository": "LiquidAI/LFM2.5-1.2B-Instruct-MLX-4bit",
+    "revision": "7ccafdb04c36936f4f1c4685198c6c9a40275932",
+    "model_file": "model.safetensors",
+    "model_sha256": "d837f243744bbdbe7dd032f90b482a1c45d5b6035b25c1d7804d0f4c74b5c004"
+  },
+  "runtime": {
+    "host": "127.0.0.1",
+    "port": 8178,
+    "python": "3.14",
+    "requirements": "modeling/presence/requirements.lock"
+  },
+  "promotion": {
+    "promoted_at_utc": "2026-08-16T02:07:43.591797+00:00",
+    "evaluation_path": "modeling/presence/evidence/production-evaluation.json",
+    "evaluation_sha256": "f761214d56fe1a1457352f82e62cc719ff8188b379bc3c55d9b43dddaa87882c"
+  }
+}

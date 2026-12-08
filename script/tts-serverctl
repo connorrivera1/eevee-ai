@@ -1,0 +1,37 @@
+#!/bin/bash
+# Start/stop/status for Eevee's resident local TTS server.
+#
+# Same lifecycle idea as whisper-server on :8177 — a loopback helper that
+# holds the model resident so a sentence costs milliseconds, not a model
+# load. Fixed port 8179 so an orphaned helper is found and reused rather
+# than leaked. The app-side launch (local_tts.rs) does this same dance;
+# this script exists so the capability works without the app running.
+set -euo pipefail
+
+TTS_DIR="$HOME/Library/Application Support/com.eevee.desktop/tts"
+PORT="${EEVEE_TTS_PORT:-8179}"
+PIDFILE="$TTS_DIR/server.pid"
+
+alive() { curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; }
+
+case "${1:-}" in
+  start)
+    if alive; then echo "already running on :$PORT"; exit 0; fi
+    nohup "$TTS_DIR/venv/bin/python" "$TTS_DIR/server.py" >>"$TTS_DIR/server.log" 2>&1 &
+    echo $! > "$PIDFILE"
+    for _ in $(seq 1 100); do alive && { echo "resident on :$PORT"; exit 0; }; sleep 0.3; done
+    echo "failed to come up; see $TTS_DIR/server.log" >&2; exit 1
+    ;;
+  stop)
+    [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null || true
+    pkill -f "$TTS_DIR/server.py" 2>/dev/null || true
+    rm -f "$PIDFILE"
+    echo "stopped"
+    ;;
+  status)
+    if alive; then curl -sf "http://127.0.0.1:$PORT/health"; echo; else echo "not running"; exit 1; fi
+    ;;
+  *)
+    echo "usage: tts-serverctl start|stop|status" >&2; exit 2
+    ;;
+esac

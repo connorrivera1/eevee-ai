@@ -1,0 +1,2982 @@
+#!/bin/bash
+#
+# Eevee's agent engine: every deputy is a literal Claude subagent.
+#
+# The owner's instruction, 2026-08-04, after saying it more than once:
+# "we're not using hermes agents anymore. We're using claude subagents.
+# literal subagents, not hermes agents." The same night, every Hermes
+# deputy died on the Nous account's empty tank (HTTP 402) while Claude
+# Code sat on the machine with working auth. This shim is both the
+# instruction honored and the failure mode retired.
+#
+# It speaks the agent adapter's exact dialect so the Rust side did not
+# have to change shape:
+#   probe:   eevee-claude-agent --version | --help          (exit 0)
+#   run:     eevee-claude-agent --toolsets V [--ignore-rules]
+#              --usage-file P --oneshot PROMPT
+#   stdout:  the LAST line is one JSON object
+#            {status, summary, output, artifacts, error} — the shim
+#            builds it itself from Claude's envelope, so the subagent
+#            never has to know the transport exists.
+#   usage:   P gets {"completed", "failed", "api_calls"}.
+#   stderr:  silent on success; Claude's stderr surfaces only on failure.
+set -u
+
+WRAPPER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+OWNER_HOME="${HOME:-$(/usr/bin/dscacheutil -q user -a name "$(/usr/bin/id -un)" 2>/dev/null | /usr/bin/awk '/^dir: / {print $2; exit}')}"
+
+# Overridable only so the transport contract can be exercised against a fake
+# CLI in tests. Production inherits no override and uses the owner's installed
+# Claude binary.
+CLAUDE="${EEVEE_CLAUDE_BINARY:-/Users/connorrivera/.local/bin/claude}"
+# Model routing. The owner's tiering, said twice on 2026-08-07 and final the
+# second time: most seats run Sonnet; Engineering and Meridian — the seats
+# that write real code — run Opus; and ten named seats on each of those two
+# departments run Fable 5, the strongest and scarcest tier, reserved by
+# Eevee for genuinely pressing problems and always announced to the owner
+# by name when used. The named halves were chosen by the weight of what
+# each seat owns (self-repair, the agent runtime, the scheduler, integer
+# money arithmetic), not alphabetically. An explicit EEVEE_AGENT_MODEL from
+# the dispatcher outranks the table. claude-fable-5 was probed live on his
+# plan before this table was written.
+MODEL="claude-sonnet-5"
+case "${EEVEE_AGENT_ID:-}" in
+  eevee-engineer|engineering-*|meridian-*) MODEL="claude-opus-5" ;;
+esac
+case "${EEVEE_AGENT_ID:-}" in
+  engineering-ada|engineering-linus|engineering-kernighan|\
+  engineering-katherine|engineering-dijkstra|engineering-torvald|\
+  engineering-barbara|engineering-guido|engineering-margo|\
+  engineering-lovelace|\
+  meridian-ava|meridian-mila|meridian-noah|meridian-ezra|meridian-ruth|\
+  meridian-nora|meridian-felix|meridian-wren|meridian-jasper|meridian-hugo)
+    MODEL="claude-fable-5" ;;
+esac
+if [ -n "${EEVEE_AGENT_MODEL:-}" ]; then
+  MODEL="$EEVEE_AGENT_MODEL"
+fi
+
+# The wrapper never reads or copies provider credentials. Claude keeps its own
+# already-authorized provider path, but receives no built-in local/network
+# tools. Every worker capability is supplied by a wrapper-owned MCP process
+# running inside the narrow Seatbelt below.
+export NODE_OPTIONS="${NODE_OPTIONS:---dns-result-order=ipv4first}"
+# The app's environment scrub drops USER, and without it the CLI cannot use
+# its own existing provider login. The wrapper restores only identity and
+# lets Claude perform authentication itself; it has no credential fallback.
+export USER="${USER:-$(/usr/bin/id -un)}"
+
+if [ "${1:-}" = "--version" ]; then
+  printf 'Eevee Claude Agent v1.0.0\n'
+  exit 0
+fi
+if [ "${1:-}" = "--help" ]; then
+  printf 'usage: eevee-claude-agent --toolsets VALUE [--context-read-root PATH] [--dependency-read-root PATH] [--mcp-config PATH --mcp-tools CSV] --ignore-rules --usage-file PATH --oneshot PROMPT\n'
+  exit 0
+fi
+
+TOOLSETS=""
+USAGE_FILE=""
+PROMPT=""
+MCP_CONFIG=""
+MCP_TOOLS=""
+CONTEXT_READ_ROOTS=()
+DEPENDENCY_READ_ROOTS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --toolsets) TOOLSETS="${2:-}"; shift 2 ;;
+    --mcp-config) MCP_CONFIG="${2:-}"; shift 2 ;;
+    --mcp-tools) MCP_TOOLS="${2:-}"; shift 2 ;;
+    --context-read-root) CONTEXT_READ_ROOTS+=("${2:-}"); shift 2 ;;
+    --dependency-read-root) DEPENDENCY_READ_ROOTS+=("${2:-}"); shift 2 ;;
+    --ignore-rules) shift ;;
+    --usage-file) USAGE_FILE="${2:-}"; shift 2 ;;
+    --oneshot) PROMPT="${2:-}"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+if [ -z "$PROMPT" ] || [ -z "$USAGE_FILE" ]; then
+  echo "eevee-claude-agent: --oneshot and --usage-file are required" >&2
+  exit 64
+fi
+
+if [ "${#CONTEXT_READ_ROOTS[@]}" -gt 32 ] || [ "${#DEPENDENCY_READ_ROOTS[@]}" -gt 32 ]; then
+  echo "eevee-claude-agent: explicit read-root count exceeds its bound" >&2
+  exit 64
+fi
+
+# Read access is a typed capability, not whatever happens to be below HOME.
+# Canonicalize each explicit context/dependency root before any durable worker
+# receipt exists.  Generic grants can never target credential stores, Eevee's
+# app data, Documents/vaults, or the owner checkout itself.
+validate_read_roots() {
+  local kind="$1"
+  shift
+  [ "$#" -gt 0 ] || return 0
+  /usr/bin/python3 - "$kind" "$OWNER_HOME" "$PWD" "$@" <<'PY'
+import os
+import stat
+import sys
+
+kind, home, launch_directory, *paths = sys.argv[1:]
+home = os.path.realpath(home)
+launch_directory = os.path.realpath(launch_directory)
+
+
+def contains(root, candidate):
+    try:
+        return os.path.commonpath((root, candidate)) == root
+    except ValueError:
+        return False
+
+
+# Two different kinds of "no", mirroring `overlaps_protected_root` on the
+# Rust side — the validator there was split on 2026-08-07 and this one was
+# not, so the app granted her vault and this line killed every worker with
+# exit 64 anyway. A credential store is refused in both directions. A broad
+# personal folder (~/Documents and iCloud) is refused as itself or as an
+# ancestor, but a NAMED subfolder inside it is grantable — her vault lives at
+# ~/Documents/Obsidian Vault/Eevee, and an explicit typed grant of exactly
+# that folder is the entire purpose of a context read root.
+credential_stores = [
+    os.path.join(home, ".ssh"),
+    os.path.join(home, ".gnupg"),
+    os.path.join(home, ".aws"),
+    os.path.join(home, ".kube"),
+    os.path.join(home, ".docker"),
+    os.path.join(home, ".claude"),
+    os.path.join(home, ".config"),
+    os.path.join(home, "Library", "Keychains"),
+    os.path.join(home, "Library", "Application Support", "com.eevee.desktop"),
+    os.path.join(home, "Library", "Application Support", "Claude"),
+    os.path.join(home, "Library", "Application Support", "Claude Code"),
+    os.path.join(home, "Library", "Application Support", "Google", "Chrome"),
+]
+credential_stores = [os.path.realpath(path) for path in credential_stores]
+# The one carve-out, mirroring RANKFORGE_STATE_SUBPATH in hermes.rs.
+#
+# These two validators are hand-synced copies, and on 2026-08-07 they drifted:
+# the app granted her vault and this file killed every worker with exit 64
+# anyway. So the Rust side opening the channel state without this line would
+# have refused the exact grant it had just made.
+rankforge_state = os.path.realpath(
+    os.path.join(home, "Library", "Application Support", "com.eevee.desktop", "rankforge-autonomy")
+)
+personal_folders = [
+    os.path.join(home, "Documents"),
+    os.path.join(home, "Library", "Mobile Documents"),
+]
+personal_folders = [os.path.realpath(path) for path in personal_folders]
+
+for supplied in paths:
+    if not supplied or len(supplied.encode("utf-8", "surrogateescape")) > 4096:
+        raise SystemExit(1)
+    if any(ord(character) < 32 for character in supplied):
+        raise SystemExit(1)
+    absolute = os.path.abspath(supplied)
+    cursor = os.sep
+    for component in absolute.split(os.sep)[1:]:
+        cursor = os.path.join(cursor, component)
+        metadata = os.lstat(cursor)
+        if stat.S_ISLNK(metadata.st_mode):
+            raise SystemExit(1)
+    canonical = os.path.realpath(absolute)
+    metadata = os.stat(canonical)
+    if not (stat.S_ISREG(metadata.st_mode) or stat.S_ISDIR(metadata.st_mode)):
+        raise SystemExit(1)
+    if metadata.st_uid != os.getuid():
+        raise SystemExit(1)
+    # Checked first, because its parent is a credential store: the channel
+    # state opens, nothing else in that folder does.
+    if not contains(rankforge_state, canonical) and any(
+        contains(root, canonical) or contains(canonical, root)
+        for root in credential_stores
+    ):
+        raise SystemExit(1)
+    # The folder itself, or anything wide enough to contain it, is the whole
+    # personal archive; a named subfolder is an exact grant and passes.
+    if any(contains(canonical, root) for root in personal_folders):
+        raise SystemExit(1)
+    # Distinct exit: this one is not a security refusal.
+    #
+    # A root inside the launch directory is already reachable, so refusing it
+    # protects nothing — but it shares its answer with the credential-store
+    # rules, and killing the worker over it is how a job whose cwd happened to
+    # be HOME lost its vault, its channel state and its life in one step. The
+    # caller drops this and runs; it still stops hard on the real refusals.
+    if kind == "context" and contains(launch_directory, canonical):
+        raise SystemExit(3)
+    print(canonical)
+PY
+}
+
+# Reach mode — the owner's 2026-08-07 order, sent by the dispatcher as
+# EEVEE_DEPUTY_ISOLATION=0: the worker is a full Claude Code agent with every
+# built-in tool and no Seatbelt. The read-root grants below exist to feed a
+# Seatbelt profile; with no profile to feed they are inert, so reach mode
+# skips validating them at all. The caged path below keeps the per-root
+# drop-not-kill logic from the same night: both fixes aim at the same
+# graveyard of workers dead at exit 64 before their first tool call.
+REACH_MODE=0
+if [ "${EEVEE_DEPUTY_ISOLATION:-1}" = "0" ]; then
+  REACH_MODE=1
+  CONTEXT_READ_ROOTS=()
+  DEPENDENCY_READ_ROOTS=()
+else
+# A root that cannot be granted is dropped, not fatal.
+#
+# This refused the whole batch and exited 64, which killed the worker outright
+# — and the validator refuses a context root that sits inside the launch
+# directory, so a job whose cwd happened to be HOME had its vault AND its
+# channel state rejected and died before its first tool call. Twenty-five
+# workers went that way on 2026-08-06, and three more tonight.
+#
+# Dropping is the safe direction: the refusal exists to stop a root being
+# granted, and not granting it is exactly what happens here. The worker runs
+# with less sight and says so, instead of not running at all.
+VALIDATED_CONTEXT_ROOTS=()
+for candidate_root in ${CONTEXT_READ_ROOTS[@]+"${CONTEXT_READ_ROOTS[@]}"}; do
+  set +e
+  validated_root="$(validate_read_roots context "$candidate_root")"
+  root_status=$?
+  set -e
+  if [ "$root_status" -eq 0 ] && [ -n "$validated_root" ]; then
+    VALIDATED_CONTEXT_ROOTS+=("$validated_root")
+  elif [ "$root_status" -eq 3 ]; then
+    echo "eevee-claude-agent: context read root already inside the workspace, continuing without it: $candidate_root" >&2
+  else
+    echo "eevee-claude-agent: invalid explicit context read root" >&2
+    exit 64
+  fi
+done
+CONTEXT_READ_ROOTS=(${VALIDATED_CONTEXT_ROOTS[@]+"${VALIDATED_CONTEXT_ROOTS[@]}"})
+
+# Same reasoning as the context roots above: a dependency root that cannot be
+# granted costs the worker a library path, not its life.
+VALIDATED_DEPENDENCY_ROOTS_LIST=()
+for candidate_root in ${DEPENDENCY_READ_ROOTS[@]+"${DEPENDENCY_READ_ROOTS[@]}"}; do
+  set +e
+  validated_root="$(validate_read_roots dependency "$candidate_root")"
+  root_status=$?
+  set -e
+  if [ "$root_status" -eq 0 ] && [ -n "$validated_root" ]; then
+    VALIDATED_DEPENDENCY_ROOTS_LIST+=("$validated_root")
+  else
+    echo "eevee-claude-agent: invalid explicit dependency read root" >&2
+    exit 64
+  fi
+done
+VALIDATED_DEPENDENCY_ROOTS="$(printf '%s\n' ${VALIDATED_DEPENDENCY_ROOTS_LIST[@]+"${VALIDATED_DEPENDENCY_ROOTS_LIST[@]}"})"
+DEPENDENCY_READ_ROOTS=()
+while IFS= read -r read_root; do
+  [ -n "$read_root" ] && DEPENDENCY_READ_ROOTS+=("$read_root")
+done <<< "$VALIDATED_DEPENDENCY_ROOTS"
+fi
+
+MCP_TOOL_ALLOWLIST=""
+MCP_READ_ROOTS=()
+if [ -n "$MCP_CONFIG" ] || [ -n "$MCP_TOOLS" ]; then
+  if [ -z "$MCP_CONFIG" ] || [ -z "$MCP_TOOLS" ]; then
+    echo "eevee-claude-agent: --mcp-config and --mcp-tools must be granted together" >&2
+    exit 64
+  fi
+  if [ -z "${TOOLSETS// /}" ]; then
+    echo "eevee-claude-agent: a tool-free agent cannot receive an MCP grant" >&2
+    exit 64
+  fi
+  if ! MCP_GRANT="$(/usr/bin/python3 - "$MCP_CONFIG" "$MCP_TOOLS" "$OWNER_HOME" 2>/dev/null <<'PY'
+import json
+import os
+import re
+import stat
+import sys
+
+path, raw_tools, home = sys.argv[1:]
+MAX_CONFIG_BYTES = 1024 * 1024
+MAX_PATH_BYTES = 4096
+MAX_TOOLS = 256
+MAX_TOOL_BYTES = 256
+
+if not path or len(path.encode("utf-8", "surrogateescape")) > MAX_PATH_BYTES:
+    raise ValueError("MCP config path is missing or exceeds its bound")
+if any(ord(character) < 32 for character in path):
+    raise ValueError("MCP config path contains a control character")
+metadata = os.lstat(path)
+if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+    raise ValueError("MCP config must be a non-symlink regular file")
+if metadata.st_uid != os.getuid():
+    raise ValueError("MCP config must be owned by the current uid")
+mode = stat.S_IMODE(metadata.st_mode)
+if mode & ~0o600 != 0 or mode & 0o400 == 0:
+    raise ValueError("MCP config mode must be no broader than 0600")
+if metadata.st_size < 2 or metadata.st_size > MAX_CONFIG_BYTES:
+    raise ValueError("MCP config size is outside its bound")
+
+canonical = os.path.realpath(path)
+home = os.path.realpath(home)
+sensitive = [
+    os.path.join(home, ".ssh"),
+    os.path.join(home, ".gnupg"),
+    os.path.join(home, ".aws"),
+    os.path.join(home, ".kube"),
+    os.path.join(home, ".docker"),
+    os.path.join(home, ".claude"),
+    os.path.join(home, ".config"),
+    os.path.join(home, "Documents"),
+    os.path.join(home, "Library", "Mobile Documents"),
+    os.path.join(home, "Library", "Keychains"),
+    os.path.join(home, "Library", "Application Support", "com.eevee.desktop"),
+    os.path.join(home, "Library", "Application Support", "Claude"),
+    os.path.join(home, "Library", "Application Support", "Claude Code"),
+    os.path.join(home, "Library", "Application Support", "Google", "Chrome"),
+]
+sensitive = list(map(os.path.realpath, sensitive))
+
+
+def protected(candidate):
+    for blocked in sensitive:
+        try:
+            if os.path.commonpath((blocked, candidate)) == blocked:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+for blocked in sensitive:
+    try:
+        if os.path.commonpath((blocked, canonical)) == blocked:
+            raise ValueError("MCP config is inside a protected credential/context root")
+    except ValueError as error:
+        if "protected" in str(error):
+            raise
+
+flags = os.O_RDONLY
+if hasattr(os, "O_NOFOLLOW"):
+    flags |= os.O_NOFOLLOW
+descriptor = os.open(path, flags)
+try:
+    opened = os.fstat(descriptor)
+    if (opened.st_dev, opened.st_ino) != (metadata.st_dev, metadata.st_ino):
+        raise ValueError("MCP config changed while opening")
+    data = os.read(descriptor, MAX_CONFIG_BYTES + 1)
+finally:
+    os.close(descriptor)
+if len(data) > MAX_CONFIG_BYTES:
+    raise ValueError("MCP config exceeds its bound")
+document = json.loads(data)
+if not isinstance(document, dict) or set(document) != {"mcpServers"}:
+    raise ValueError("MCP config must contain exactly mcpServers")
+servers = document["mcpServers"]
+if not isinstance(servers, dict) or not servers:
+    raise ValueError("MCP config must declare at least one server")
+server_pattern = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+for name, config in servers.items():
+    if not isinstance(name, str) or not server_pattern.fullmatch(name):
+        raise ValueError("MCP config contains an invalid server name")
+    if not isinstance(config, dict):
+        raise ValueError("MCP server config must be an object")
+    if set(config) - {"type", "command", "args"}:
+        raise ValueError("MCP server config contains an unmediated field")
+    if config.get("type") != "stdio":
+        raise ValueError("only local stdio MCP servers are allowed")
+    command = config.get("command")
+    if not isinstance(command, str) or not os.path.isabs(command):
+        raise ValueError("MCP server command must be absolute")
+    command = os.path.realpath(command)
+    if protected(command):
+        raise ValueError("MCP server command is inside a protected credential/context root")
+    command_metadata = os.stat(command)
+    if not stat.S_ISREG(command_metadata.st_mode) or command_metadata.st_uid not in {0, os.getuid()}:
+        raise ValueError("MCP server command is not a trusted regular file")
+    arguments = config.get("args", [])
+    if not isinstance(arguments, list) or len(arguments) > 64:
+        raise ValueError("MCP server arguments are outside their bound")
+    for argument in arguments:
+        if not isinstance(argument, str) or len(argument.encode()) > 4096:
+            raise ValueError("MCP server argument is invalid")
+        if re.fullmatch(r"--?[A-Za-z0-9][A-Za-z0-9_-]{0,63}", argument):
+            continue
+        if not os.path.isabs(argument):
+            raise ValueError("MCP server values must be typed absolute paths")
+        argument_path = os.path.realpath(argument)
+        if protected(argument_path):
+            raise ValueError("MCP server path argument is inside a protected credential/context root")
+        argument_metadata = os.stat(argument_path)
+        if not stat.S_ISREG(argument_metadata.st_mode) or argument_metadata.st_uid not in {0, os.getuid()}:
+            raise ValueError("MCP server path argument is not a trusted regular file")
+
+tools = []
+seen = set()
+tool_pattern = re.compile(
+    r"^mcp__([A-Za-z0-9][A-Za-z0-9_.-]{0,63})__(\*|[A-Za-z0-9][A-Za-z0-9_.-]{0,127})$"
+)
+for raw in raw_tools.split(","):
+    tool = raw.strip()
+    if not tool or len(tool.encode()) > MAX_TOOL_BYTES:
+        raise ValueError("MCP tool pattern is empty or exceeds its bound")
+    match = tool_pattern.fullmatch(tool)
+    if not match or match.group(1) not in servers:
+        raise ValueError("MCP tool pattern does not match a configured server")
+    if tool not in seen:
+        seen.add(tool)
+        tools.append(tool)
+if not tools or len(tools) > MAX_TOOLS:
+    raise ValueError("MCP tool pattern count is outside its bound")
+
+print(canonical)
+print(",".join(tools))
+runtime_paths = set()
+for config in servers.values():
+    runtime_paths.add(os.path.realpath(config["command"]))
+    for argument in config.get("args", []):
+        if os.path.isabs(argument):
+            runtime_paths.add(os.path.realpath(argument))
+for runtime_path in sorted(runtime_paths):
+    print(runtime_path)
+PY
+  )"; then
+    echo "eevee-claude-agent: invalid explicit MCP grant" >&2
+    exit 64
+  fi
+  MCP_CONFIG="$(printf '%s\n' "$MCP_GRANT" | /usr/bin/sed -n '1p')"
+  MCP_TOOL_ALLOWLIST="$(printf '%s\n' "$MCP_GRANT" | /usr/bin/sed -n '2p')"
+  if [ -z "$MCP_CONFIG" ] || [ -z "$MCP_TOOL_ALLOWLIST" ]; then
+    echo "eevee-claude-agent: invalid explicit MCP grant" >&2
+    exit 64
+  fi
+  while IFS= read -r read_root; do
+    [ -n "$read_root" ] && MCP_READ_ROOTS+=("$read_root")
+  done < <(printf '%s\n' "$MCP_GRANT" | /usr/bin/sed -n '3,$p')
+fi
+
+# A writing deputy never starts Claude in the checkout that dispatched it.
+# Claude Code 2.1.222's native worktree mode protects both file tools and Bash,
+# including destructive git commands aimed back at the main checkout. Merely
+# asking the model to create a worktree did not: deputy-140 committed the
+# owner's shared RankForge branch while another acceptance run was active.
+DEPUTY_ISOLATION=0
+DEPUTY_REPOSITORY=""
+DEPUTY_BASE_HEAD=""
+DEPUTY_OWNER_REF=""
+REACH_REPO=""
+REACH_WORKTREE_PATH=""
+REACH_BRANCH=""
+REACH_BASE_HEAD=""
+
+# Reach-mode reconciliation candidate.
+#
+# Reach mode returns from `isolate_writing_deputy` before the isolation path
+# ever sets a locator or a handoff, so since 2026-08-07 every completion has
+# been a plain envelope and the host has answered every finished repair with
+# `repair_patch_unverified` — three attempts, then exhausted, then the same
+# fault re-dispatched. The agents were never the problem: on 2026-08-08 eight
+# branches under `<repo>-agents/` held committed, tested fixes that nothing
+# could hand back.
+#
+# The host's contract does not actually need the sandbox. It needs a locator
+# to look the work up by, and a byte-clean checkout at
+# `<repo>/.claude/worktrees/<name>` whose head advanced past a known base —
+# and the reach worktree's commits are already in the owner's own object
+# store, so a second `git worktree add` at the demanded path costs one cheap
+# checkout rather than the old clone-and-import.
+#
+# EEVEE_REACH_CANDIDATE=0 turns all of it off from the dispatcher's
+# environment. This is the rollback: the wrapper is read from disk on every
+# dispatch and is NOT part of the app bundle, so it cannot be rolled back by
+# reinstalling the app the way everything else here can.
+REACH_CANDIDATE_BRANCH=""
+REACH_CANDIDATE_PREPARED=0
+
+# Reach-mode checkout protection. Isolation's staging clone is gone, but the
+# lesson it encoded stays: a writing agent never works directly in the
+# checkout that dispatched it. When the workspace is a git repository the
+# worker gets a real REGISTERED worktree — `git worktree add`, sibling folder,
+# own branch — so its commits are on a ref Eevee and the owner can see from
+# the main repository the moment they exist. The staging clone's branches
+# lived in a private object store nobody else could list, which is why every
+# report of landed work read as a phantom. A non-git workspace runs in place.
+# Any failure here degrades to running in place rather than killing the job:
+# a worker that runs is worth more than a perfectly protected one that never
+# starts.
+prepare_reach_workspace() {
+  if [ "${EEVEE_REACH_WORKTREE:-1}" = "0" ]; then
+    return 0
+  fi
+  local repo base slug hash name root
+  repo="$(/usr/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
+  [ -n "$repo" ] || return 0
+  repo="$(cd "$repo" && pwd -P)"
+  base="$(/usr/bin/git -C "$repo" rev-parse --verify HEAD 2>/dev/null || true)"
+  [ -n "$base" ] || return 0
+  slug="$(printf '%s' "${EEVEE_TASK_ID:-job}" \
+    | /usr/bin/tr -cs 'A-Za-z0-9._-' '-' \
+    | /usr/bin/sed 's/^-*//; s/-*$//' \
+    | /usr/bin/cut -c1-40)"
+  [ -n "$slug" ] || slug="job"
+  hash="$(printf '%s-%s' "${EEVEE_TASK_ID:-job}" "$$" \
+    | /usr/bin/shasum -a 256 | /usr/bin/awk '{print substr($1,1,8)}')"
+  name="eevee-${slug}-${hash}"
+  root="$(/usr/bin/dirname "$repo")/$(/usr/bin/basename "$repo")-agents"
+  /bin/mkdir -p "$root" 2>/dev/null || return 0
+  if /usr/bin/git -C "$repo" worktree add "$root/$name" \
+      -b "eevee/${slug}-${hash}" "$base" >/dev/null 2>&1; then
+    REACH_REPO="$repo"
+    REACH_WORKTREE_PATH="$root/$name"
+    REACH_BRANCH="eevee/${slug}-${hash}"
+    REACH_BASE_HEAD="$base"
+    prepare_reach_candidate "$repo" "$base" "$slug" "$hash"
+  else
+    echo "eevee-claude-agent: reach worktree could not be created; running in place" >&2
+  fi
+  return 0
+}
+
+# Publish the locator the host looks candidates up by, before any work starts.
+#
+# Every precondition failure is a silent `return 0`: a job that runs without a
+# candidate is exactly today's behaviour and is worth far more than a job that
+# refuses to start. Nothing here may `exit`.
+prepare_reach_candidate() {
+  [ "${EEVEE_REACH_CANDIDATE:-1}" = "0" ] && return 0
+  local repo="$1" base="$2" slug="$3" hash="$4"
+  local task_id="${EEVEE_TASK_ID:-}"
+  # Say why, once, on the way out. A silent skip is indistinguishable from a
+  # skip that should not have happened, and this whole class of bug — a
+  # candidate that was never prepared — has already cost a week.
+  reach_candidate_skip() {
+    echo "eevee-claude-agent: no reconciliation candidate will be prepared: $1" >&2
+    return 0
+  }
+  case "$task_id" in
+    agent-task-*|deputy-task-*) ;;
+    *) reach_candidate_skip "task id '$task_id' is not a dispatched job"; return 0 ;;
+  esac
+  [ -n "${EEVEE_COMPLETION_DIR:-}" ] || { reach_candidate_skip "no completion directory"; return 0; }
+  [ -d "${EEVEE_COMPLETION_DIR:-}" ] || { reach_candidate_skip "completion directory ${EEVEE_COMPLETION_DIR} is not a directory"; return 0; }
+  # The dispatch checkout must be the repository's MAIN worktree.
+  # `eevee_verification_policy` refuses anything whose repository basename is
+  # not exactly the owner's, and a linked worktree reports a different git-dir.
+  local git_dir common_dir
+  git_dir="$(/usr/bin/git -C "$repo" rev-parse --path-format=absolute --git-dir 2>/dev/null || true)"
+  common_dir="$(/usr/bin/git -C "$repo" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+  if [ -z "$git_dir" ] || [ "$git_dir" != "$common_dir" ]; then
+    reach_candidate_skip "$repo is a linked worktree, not the repository's main checkout"
+    return 0
+  fi
+  local owner_ref
+  owner_ref="$(/usr/bin/git -C "$repo" symbolic-ref --quiet HEAD 2>/dev/null || true)"
+  [ -n "$owner_ref" ] || { reach_candidate_skip "$repo has a detached HEAD"; return 0; }
+
+  # The three the locator writer reads. Deliberately NOT DEPUTY_ISOLATION:
+  # every other consumer of that flag belongs to the staging-clone path and
+  # must stay unreachable.
+  DEPUTY_REPOSITORY="$repo"
+  DEPUTY_BASE_HEAD="$base"
+  DEPUTY_OWNER_REF="$owner_ref"
+
+  # `locator_filename_prefix` on the host is
+  # `worktree-locator-<sha256(task_id)[0..8]>-`, so this hash is a contract,
+  # not a convenience: it must be taken from the task id exactly as the
+  # isolation path takes it.
+  local task_hash nonce
+  task_hash="$(printf '%s' "$task_id" | /usr/bin/shasum -a 256 | /usr/bin/awk '{print substr($1, 1, 8)}')"
+  [ -n "$task_hash" ] || { reach_candidate_skip "the task id could not be hashed"; return 0; }
+  WORKTREE_ATTEMPT=1
+  WORKTREE_NAME="$(printf 'eevee-reach-%s-%s-a1' "$slug" "$hash" | /usr/bin/cut -c1-64)"
+  WORKTREE_PATH="$repo/.claude/worktrees/$WORKTREE_NAME"
+  REACH_CANDIDATE_BRANCH="eevee/candidate/${slug}-${hash}-a1"
+  # A name collision is somebody else's evidence, never ours to reuse.
+  [ -e "$WORKTREE_PATH" ] && { reach_candidate_skip "$WORKTREE_PATH already exists"; WORKTREE_PATH=""; WORKTREE_NAME=""; return 0; }
+  /usr/bin/git -C "$repo" show-ref --verify --quiet "refs/heads/$REACH_CANDIDATE_BRANCH" \
+    && { WORKTREE_PATH=""; WORKTREE_NAME=""; REACH_CANDIDATE_BRANCH=""; return 0; }
+
+  nonce="$(/usr/bin/python3 -c 'import secrets; print(secrets.token_hex(16))' 2>/dev/null || true)"
+  [ ${#nonce} -eq 32 ] || { reach_candidate_skip "a locator nonce could not be created"; return 0; }
+
+  local canonical
+  canonical="$(cd "$EEVEE_COMPLETION_DIR" 2>/dev/null && pwd -P || true)"
+  [ -n "$canonical" ] || { reach_candidate_skip "the completion directory could not be canonicalized"; return 0; }
+  EEVEE_COMPLETION_DIR="$canonical"
+  export EEVEE_COMPLETION_DIR
+  WORKTREE_LOCATOR_DIR="$EEVEE_COMPLETION_DIR/worktree-locators"
+  /bin/mkdir -p "$WORKTREE_LOCATOR_DIR" 2>/dev/null || { reach_candidate_skip "the locator directory could not be created"; return 0; }
+  /bin/chmod 700 "$WORKTREE_LOCATOR_DIR" 2>/dev/null || true
+  WORKTREE_LOCATOR_NONCE="$nonce"
+  WORKTREE_LOCATOR_PATH="$WORKTREE_LOCATOR_DIR/worktree-locator-${task_hash}-a1-p$$-${nonce}.json"
+  WORKTREE_LOCATOR_SETTLED=0
+  if ! write_worktree_locator \
+      create "$WORKTREE_LOCATOR_PATH" "$WORKTREE_ATTEMPT" "$WORKTREE_LOCATOR_NONCE" \
+      "$WORKTREE_NAME" "$WORKTREE_PATH" prepared "" "" ""; then
+    reach_candidate_skip "the locator could not be written to $WORKTREE_LOCATOR_PATH"
+    WORKTREE_LOCATOR_PATH=""
+    WORKTREE_LOCATOR_SETTLED=1
+    WORKTREE_PATH=""
+    WORKTREE_NAME=""
+    REACH_CANDIDATE_BRANCH=""
+    return 0
+  fi
+  REACH_CANDIDATE_PREPARED=1
+  return 0
+}
+
+# Reach-mode settling: keep real work, remove untouched scaffolding. A
+# worktree with commits past its base or uncommitted files is work product on
+# a visible branch — it stays, and the branch stays with it. One still exactly
+# at base and byte-clean was never used; removing it keeps the agents folder
+# from accumulating one full checkout per dispatched job.
+settle_reach_workspace() {
+  [ -n "$REACH_WORKTREE_PATH" ] || return 0
+  [ -d "$REACH_WORKTREE_PATH" ] || return 0
+  local head status
+  head="$(/usr/bin/git -C "$REACH_WORKTREE_PATH" rev-parse --verify HEAD 2>/dev/null || true)"
+  status="$(/usr/bin/git -C "$REACH_WORKTREE_PATH" status --porcelain=v1 --untracked-files=all 2>/dev/null || printf 'unreadable')"
+  if [ "$head" = "$REACH_BASE_HEAD" ] && [ -z "$status" ]; then
+    /usr/bin/git -C "$REACH_REPO" worktree remove --force "$REACH_WORKTREE_PATH" >/dev/null 2>&1 || true
+    if [ -n "$REACH_BRANCH" ]; then
+      /usr/bin/git -C "$REACH_REPO" branch -D "$REACH_BRANCH" >/dev/null 2>&1 || true
+    fi
+  fi
+  return 0
+}
+# Freeze the reach branch into the checkout the host will verify, or say why
+# not in a sentence the owner can act on.
+#
+# Refusal is the common case and must stay cheap and legible: settle the
+# locator `not_created`, emit no handoff, leave the agent's own branch and
+# worktree exactly where they are. The work is never destroyed by a refusal —
+# it stays on `REACH_BRANCH` for him to look at.
+settle_reach_candidate() {
+  local original_status="${1:-}"
+  [ "$REACH_CANDIDATE_PREPARED" -eq 1 ] || return 0
+  local refusal=""
+  local head=""
+
+  if [ "$CLAUDE_EXIT" -ne 0 ] || [ "$original_status" != "completed" ]; then
+    refusal="the worker did not finish cleanly"
+  elif [ ! -d "$REACH_WORKTREE_PATH" ]; then
+    refusal="the worker's worktree is gone"
+  else
+    head="$(/usr/bin/git -C "$REACH_WORKTREE_PATH" rev-parse --verify HEAD 2>/dev/null || true)"
+    if [ -z "$head" ] || [ "$head" = "$REACH_BASE_HEAD" ]; then
+      refusal="the worker committed nothing past its base on $REACH_BRANCH"
+    elif [ -n "$(/usr/bin/git -C "$REACH_WORKTREE_PATH" status --porcelain=v1 -uall 2>/dev/null || printf 'unreadable')" ]; then
+      refusal="the worker left uncommitted files behind"
+    elif [ "$(/usr/bin/git -C "$DEPUTY_REPOSITORY" symbolic-ref --quiet HEAD 2>/dev/null || true)" != "$DEPUTY_OWNER_REF" ]; then
+      refusal="the owner's branch moved while the worker was running"
+    elif ! /usr/bin/git -C "$DEPUTY_REPOSITORY" merge-base --is-ancestor "$DEPUTY_BASE_HEAD" "$head" 2>/dev/null; then
+      refusal="the worker's history left its base"
+    else
+      refusal="$(reach_candidate_overlap "$head")"
+    fi
+  fi
+
+  if [ -n "$refusal" ]; then
+    finish_worktree_locator not_created "" "" || true
+    REACH_CANDIDATE_REFUSAL="$refusal"
+    echo "eevee-claude-agent: reach candidate not prepared: $refusal" >&2
+    return 0
+  fi
+
+  # The second checkout, at the exact path the host compares against. Hooks
+  # off: this is the owner's repository and a hook here is somebody else's
+  # code running inside a settle path.
+  if ! /usr/bin/git -C "$DEPUTY_REPOSITORY" -c core.hooksPath=/dev/null \
+      worktree add -b "$REACH_CANDIDATE_BRANCH" "$WORKTREE_PATH" "$head" >/dev/null 2>&1; then
+    finish_worktree_locator not_created "" "" || true
+    REACH_CANDIDATE_REFUSAL="the candidate checkout could not be created"
+    return 0
+  fi
+  # Prove it clean exactly as the host will, including ignored files — the
+  # reach worktree itself carries thousands of them and would fail this.
+  if [ -n "$(/usr/bin/git -C "$WORKTREE_PATH" status --porcelain=v2 -z -uall 2>/dev/null || printf 'x')" ] \
+      || [ -n "$(/usr/bin/git -C "$WORKTREE_PATH" ls-files --others --ignored --exclude-standard -z 2>/dev/null || printf 'x')" ]; then
+    /usr/bin/git -C "$DEPUTY_REPOSITORY" worktree remove --force "$WORKTREE_PATH" >/dev/null 2>&1 || true
+    /usr/bin/git -C "$DEPUTY_REPOSITORY" branch -D "$REACH_CANDIDATE_BRANCH" >/dev/null 2>&1 || true
+    finish_worktree_locator not_created "" "" || true
+    REACH_CANDIDATE_REFUSAL="the candidate checkout was not clean"
+    return 0
+  fi
+
+  if ! finish_worktree_locator preserved_candidate "refs/heads/$REACH_CANDIDATE_BRANCH" "$head"; then
+    /usr/bin/git -C "$DEPUTY_REPOSITORY" worktree remove --force "$WORKTREE_PATH" >/dev/null 2>&1 || true
+    /usr/bin/git -C "$DEPUTY_REPOSITORY" branch -D "$REACH_CANDIDATE_BRANCH" >/dev/null 2>&1 || true
+    REACH_CANDIDATE_REFUSAL="the candidate could not be recorded"
+    return 0
+  fi
+  WORKTREE_HANDOFF_ATTEMPT="$WORKTREE_ATTEMPT"
+  WORKTREE_HANDOFF_NONCE="$WORKTREE_LOCATOR_NONCE"
+  WORKTREE_HANDOFF_ORIGINAL_STATUS="$original_status"
+  WORKTREE_HANDOFF_ENGINE_EXIT_CODE="$CLAUDE_EXIT"
+  append_preserved_path "$WORKTREE_PATH" "$REACH_CANDIDATE_BRANCH"
+  return 0
+}
+
+# Does the patch ACTUALLY conflict with the owner's uncommitted work?
+#
+# This used to refuse on filename overlap alone, and that single decision is
+# why no self-repair has ever landed end-to-end. `apps/desktop/src/lib.rs` is
+# dirty essentially always — concurrent sessions, his own edits, mine — so
+# every desktop fix was declared unmergeable, the job was abandoned, and the
+# same bug was re-dispatched forever. The old comment here even said so: "with
+# 27 dirty entries, nearly every desktop fix hits it."
+#
+# Touching the same file is not a conflict. Two changes to different functions
+# in one file merge cleanly, and that is the overwhelmingly common case. The
+# only honest question is whether git can actually merge them, so ask git.
+#
+# `stash create` writes a commit object for his uncommitted state and changes
+# NOTHING — no working tree, no index, no stash list. `merge-tree --write-tree`
+# then performs the merge entirely in the object database and reports conflicts
+# without going near his checkout. He never sees either happen.
+#
+# Still fail-closed: a real textual conflict refuses, and anything unexpected
+# from git falls back to the old filename test rather than assuming success.
+reach_candidate_overlap() {
+  local head="$1"
+  local owner_snapshot conflicts status
+
+  # No uncommitted work means nothing to conflict with.
+  owner_snapshot="$(/usr/bin/git -C "$DEPUTY_REPOSITORY" stash create 2>/dev/null | /usr/bin/head -1)"
+  if [ -z "$owner_snapshot" ]; then
+    return 0
+  fi
+
+  conflicts="$(/usr/bin/git -C "$DEPUTY_REPOSITORY" merge-tree --write-tree --name-only \
+    --merge-base="$DEPUTY_BASE_HEAD" "$owner_snapshot" "$head" 2>/dev/null)"
+  status=$?
+
+  if [ "$status" -eq 0 ]; then
+    # Merges cleanly. It touches files he has open; that is not a reason to
+    # throw away a working fix.
+    return 0
+  fi
+
+  if [ "$status" -eq 1 ]; then
+    # Genuine conflict. Name the first file, because that is the one sentence
+    # he can act on.
+    local first
+    first="$(printf '%s\n' "$conflicts" | /usr/bin/tail -n +2 | /usr/bin/head -1)"
+    [ -n "$first" ] || first="a file you have open"
+    printf 'your uncommitted changes to %s genuinely conflict with this patch, so it cannot be integrated until that file is committed or stashed' "$first"
+    return 0
+  fi
+
+  # git could not answer — an old version, a corrupt object, a detached base.
+  # Fall back to the coarse filename test rather than integrating blind.
+  reach_candidate_overlap_by_filename "$head"
+}
+
+# The old test, kept as the fallback for when git cannot merge for us.
+reach_candidate_overlap_by_filename() {
+  local head="$1"
+  /usr/bin/git -C "$DEPUTY_REPOSITORY" diff --no-renames --name-only "$DEPUTY_BASE_HEAD" "$head" 2>/dev/null \
+    | while IFS= read -r changed; do
+        [ -n "$changed" ] || continue
+        /usr/bin/git -C "$DEPUTY_REPOSITORY" status --porcelain=v1 -uall 2>/dev/null \
+          | /usr/bin/sed 's/^...//' \
+          | while IFS= read -r dirty; do
+              [ -n "$dirty" ] || continue
+              case "$dirty" in
+                "$changed"|"$changed"/*) printf '%s\t%s' "$changed" "$dirty"; return 0 ;;
+              esac
+              case "$changed" in
+                "$dirty"/*) printf '%s\t%s' "$changed" "$dirty"; return 0 ;;
+              esac
+            done
+      done \
+    | /usr/bin/head -1 \
+    | /usr/bin/awk -F'\t' 'NF==2 {printf "uncommitted %s overlaps the patch, so it cannot be integrated until that file is committed", $2}'
+}
+
+REACH_CANDIDATE_REFUSAL=""
+OWNER_DIRTY_SNAPSHOT=""
+WORKTREE_ATTEMPT=0
+WORKTREE_NAME=""
+WORKTREE_PATH=""
+PRESERVED_WORKTREES=""
+WORKTREE_LOCATOR_DIR=""
+WORKTREE_LOCATOR_PATH=""
+WORKTREE_LOCATOR_NONCE=""
+WORKTREE_LOCATOR_SETTLED=1
+PRESERVED_LOCATOR_PATHS=()
+PRESERVED_LOCATOR_ATTEMPTS=()
+PRESERVED_LOCATOR_NONCES=()
+PRESERVED_WORKTREE_NAMES=()
+PRESERVED_WORKTREE_PATHS=()
+PRESERVED_WORKER_REFS=()
+PRESERVED_WORKER_HEADS=()
+PRESERVED_CLEAN_FLAGS=()
+WORKTREE_HANDOFF_ATTEMPT=""
+WORKTREE_HANDOFF_NONCE=""
+WORKTREE_HANDOFF_ORIGINAL_STATUS=""
+WORKTREE_HANDOFF_ENGINE_EXIT_CODE=""
+WORKTREE_STAGE_NAME=""
+WORKTREE_STAGE_PATH=""
+WORKTREE_STAGE_REF=""
+WORKTREE_STAGE_RECEIPT_PATH=""
+WORKTREE_STAGE_RECEIPT_SETTLED=1
+PRESERVED_STAGE_COUNT=0
+SANDBOX_PROFILE_PATH=""
+SANDBOX_TEMP_DIR=""
+SANDBOX_HOME_DIR=""
+SANDBOX_RUNTIME_PATH=""
+SANDBOX_GIT_PATH=""
+SANDBOX_CONTROL_DIR=""
+WORKER_MCP_PATH=""
+BROKER_MCP_CONFIG=""
+BROKER_TOOL_ALLOWLIST=""
+SANDBOX_READ_ROOTS=()
+STAGING_AUDIT_DIR=""
+STAGING_AUDIT_HEAD=""
+
+# Publish or advance one bounded worktree locator. The locator is deliberately
+# not a completion envelope: it lives below `worktree-locators/`, where the
+# Rust completion scanner's `completion-*.json` filename contract cannot
+# mistake a possible checkout for a terminal worker result.
+write_worktree_locator() {
+  local operation="$1"
+  local destination="$2"
+  local attempt="$3"
+  local nonce="$4"
+  local worktree_name="$5"
+  local worktree_path="$6"
+  local locator_state="$7"
+  local signal_name="${8:-}"
+  local worker_ref="${9:-}"
+  local worker_head="${10:-}"
+  /usr/bin/python3 - \
+    "$operation" \
+    "$destination" \
+    "${EEVEE_TASK_ID:-}" \
+    "$attempt" \
+    "$$" \
+    "$nonce" \
+    "$DEPUTY_REPOSITORY" \
+    "$DEPUTY_BASE_HEAD" \
+    "$DEPUTY_OWNER_REF" \
+    "$worktree_name" \
+    "$worktree_path" \
+    "$locator_state" \
+    "$signal_name" \
+    "$worker_ref" \
+    "$worker_head" <<'PY'
+import json
+import os
+import stat
+import sys
+import time
+
+MAX_RECORD_BYTES = 16 * 1024
+STATES = {
+    "prepared",
+    "preserved_candidate",
+    "preserved_dirty",
+    "not_created",
+    "retired_clean",
+    "interrupted",
+}
+
+(
+    operation,
+    destination,
+    task_id,
+    attempt_text,
+    pid_text,
+    nonce,
+    repository,
+    base_head,
+    owner_ref,
+    worktree_name,
+    worktree_path,
+    state,
+    signal_name,
+    worker_ref,
+    worker_head,
+) = sys.argv[1:]
+
+
+def bounded(label, value, maximum):
+    if not value or len(value.encode("utf-8", "surrogateescape")) > maximum:
+        raise ValueError(f"{label} is missing or exceeds its bound")
+    return value
+
+
+def object_id(label, value):
+    if len(value) not in {40, 64} or any(character not in "0123456789abcdef" for character in value):
+        raise ValueError(f"invalid {label}")
+    return value
+
+
+if operation not in {"create", "update"} or state not in STATES:
+    raise ValueError("invalid worktree locator operation or state")
+attempt = int(attempt_text)
+wrapper_pid = int(pid_text)
+if attempt < 1 or wrapper_pid < 1:
+    raise ValueError("invalid worktree locator identity")
+if len(nonce) != 32 or any(character not in "0123456789abcdef" for character in nonce):
+    raise ValueError("invalid worktree locator nonce")
+bounded("task id", task_id, 240)
+bounded("repository", repository, 4096)
+object_id("base head", base_head)
+bounded("worktree name", worktree_name, 128)
+bounded("worktree path", worktree_path, 4096)
+if signal_name and signal_name not in {"TERM", "INT", "HUP", "EXIT"}:
+    raise ValueError("invalid worktree locator signal")
+for label, reference in (("owner ref", owner_ref), ("worker ref", worker_ref)):
+    if reference and (
+        not reference.startswith("refs/")
+        or len(reference.encode("utf-8", "surrogateescape")) > 512
+    ):
+        raise ValueError(f"invalid {label}")
+if worker_head:
+    object_id("worker head", worker_head)
+if state == "prepared" and (signal_name or worker_ref or worker_head):
+    raise ValueError("prepared locator cannot have terminal metadata")
+if state == "interrupted" and not signal_name:
+    raise ValueError("interrupted locator is missing its signal")
+if state != "interrupted" and signal_name:
+    raise ValueError("only interrupted locators can carry a signal")
+if state == "not_created" and (worker_ref or worker_head):
+    raise ValueError("not-created locator cannot have worker identity")
+if state in {"preserved_candidate", "retired_clean"} and not (worker_ref and worker_head):
+    raise ValueError("terminal locator is missing worker identity")
+if state == "preserved_candidate" and not owner_ref:
+    raise ValueError("candidate locator is missing its owner ref")
+
+directory = os.path.dirname(destination)
+parent_directory = os.path.dirname(directory)
+os.makedirs(parent_directory, mode=0o700, exist_ok=True)
+parent_metadata = os.lstat(parent_directory)
+if stat.S_ISLNK(parent_metadata.st_mode) or not stat.S_ISDIR(parent_metadata.st_mode):
+    raise OSError("worktree locator parent is not a real directory")
+os.chmod(parent_directory, 0o700)
+os.makedirs(directory, mode=0o700, exist_ok=True)
+directory_metadata = os.lstat(directory)
+if stat.S_ISLNK(directory_metadata.st_mode) or not stat.S_ISDIR(directory_metadata.st_mode):
+    raise OSError("worktree locator directory is not a real directory")
+os.chmod(directory, 0o700)
+
+now = int(time.time() * 1000)
+identity = {
+    "schema_version": 2,
+    "kind": "eevee_deputy_worktree_locator",
+    "task_id": task_id,
+    "attempt": attempt,
+    "wrapper_pid": wrapper_pid,
+    "nonce": nonce,
+    "repository": repository,
+    "base_head": base_head,
+    "owner_ref": owner_ref or None,
+    "worktree_name": worktree_name,
+    "worktree_path": worktree_path,
+}
+if operation == "create":
+    if state != "prepared":
+        raise ValueError("a new worktree locator must start prepared")
+    record = {
+        **identity,
+        "state": state,
+        "signal": None,
+        "worker_ref": None,
+        "worker_head": None,
+        "created_at_unix_ms": now,
+        "updated_at_unix_ms": now,
+    }
+else:
+    metadata = os.lstat(destination)
+    if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+        raise OSError("worktree locator is not a regular file")
+    if metadata.st_size > MAX_RECORD_BYTES:
+        raise OSError("worktree locator exceeds its bound")
+    with open(destination, "rb") as handle:
+        record = json.load(handle)
+    expected_keys = {
+        "schema_version",
+        "kind",
+        "task_id",
+        "attempt",
+        "wrapper_pid",
+        "nonce",
+        "repository",
+        "base_head",
+        "owner_ref",
+        "worktree_name",
+        "worktree_path",
+        "state",
+        "signal",
+        "worker_ref",
+        "worker_head",
+        "created_at_unix_ms",
+        "updated_at_unix_ms",
+    }
+    if not isinstance(record, dict) or set(record) != expected_keys:
+        raise OSError("worktree locator schema changed")
+    for key, value in identity.items():
+        if record.get(key) != value:
+            raise OSError(f"worktree locator identity changed at {key}")
+    if record.get("state") != "prepared" and record.get("state") != state:
+        raise OSError("terminal worktree locator state cannot be replaced")
+    record.update({
+        "state": state,
+        "signal": signal_name or None,
+        "worker_ref": worker_ref or None,
+        "worker_head": worker_head or None,
+        "updated_at_unix_ms": now,
+    })
+
+encoded = (json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n").encode()
+if len(encoded) > MAX_RECORD_BYTES:
+    raise OSError("worktree locator exceeds its bound")
+
+temporary = os.path.join(
+    directory,
+    f".worktree-locator-{wrapper_pid}-{attempt}-{time.time_ns()}.tmp",
+)
+descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+try:
+    with os.fdopen(descriptor, "wb") as handle:
+        handle.write(encoded)
+        handle.flush()
+        os.fsync(handle.fileno())
+    if operation == "create":
+        os.link(temporary, destination)
+        os.unlink(temporary)
+    else:
+        os.replace(temporary, destination)
+    for directory_to_sync in (directory, parent_directory):
+        directory_descriptor = os.open(directory_to_sync, os.O_RDONLY)
+        try:
+            os.fsync(directory_descriptor)
+        finally:
+            os.close(directory_descriptor)
+except BaseException:
+    try:
+        os.unlink(temporary)
+    except OSError:
+        pass
+    raise
+PY
+}
+
+# The mutable Claude checkout is deliberately separate from the immutable
+# reconciliation candidate. This private receipt survives SIGKILL and locates
+# staging evidence, while the runtime-facing v2 locator continues to describe
+# only the frozen linked worktree that may eventually be integrated.
+write_staging_receipt() {
+  local operation="$1"
+  local receipt_state="$2"
+  local signal_name="${3:-}"
+  local staging_ref="${4:-}"
+  local staging_head="${5:-}"
+  /usr/bin/python3 - \
+    "$operation" \
+    "$WORKTREE_STAGE_RECEIPT_PATH" \
+    "${EEVEE_TASK_ID:-}" \
+    "$WORKTREE_ATTEMPT" \
+    "$$" \
+    "$WORKTREE_LOCATOR_NONCE" \
+    "$DEPUTY_REPOSITORY" \
+    "$DEPUTY_BASE_HEAD" \
+    "$WORKTREE_STAGE_NAME" \
+    "$WORKTREE_STAGE_PATH" \
+    "$WORKTREE_NAME" \
+    "$WORKTREE_PATH" \
+    "$receipt_state" \
+    "$signal_name" \
+    "$staging_ref" \
+    "$staging_head" <<'PY'
+import json
+import os
+import stat
+import sys
+import time
+
+MAX_RECORD_BYTES = 16 * 1024
+STATES = {"prepared", "preserved_dirty", "retired_clean", "frozen", "interrupted"}
+(
+    operation,
+    destination,
+    task_id,
+    attempt_text,
+    pid_text,
+    nonce,
+    repository,
+    base_head,
+    staging_name,
+    staging_path,
+    final_name,
+    final_path,
+    state,
+    signal_name,
+    staging_ref,
+    staging_head,
+) = sys.argv[1:]
+
+
+def bounded(label, value, maximum):
+    if not value or len(value.encode("utf-8", "surrogateescape")) > maximum:
+        raise ValueError(f"{label} is missing or exceeds its bound")
+
+
+def object_id(label, value):
+    if len(value) not in {40, 64} or any(character not in "0123456789abcdef" for character in value):
+        raise ValueError(f"invalid {label}")
+
+
+if operation not in {"create", "update"} or state not in STATES:
+    raise ValueError("invalid staging receipt operation or state")
+attempt = int(attempt_text)
+wrapper_pid = int(pid_text)
+if attempt < 1 or wrapper_pid < 1:
+    raise ValueError("invalid staging receipt identity")
+if len(nonce) != 32 or any(character not in "0123456789abcdef" for character in nonce):
+    raise ValueError("invalid staging receipt nonce")
+bounded("task id", task_id, 240)
+bounded("repository", repository, 4096)
+object_id("base head", base_head)
+bounded("staging name", staging_name, 128)
+bounded("staging path", staging_path, 4096)
+bounded("final name", final_name, 128)
+bounded("final path", final_path, 4096)
+if signal_name and signal_name not in {"TERM", "INT", "HUP", "EXIT"}:
+    raise ValueError("invalid staging receipt signal")
+if state == "interrupted" and not signal_name:
+    raise ValueError("interrupted staging receipt is missing its signal")
+if state != "interrupted" and signal_name:
+    raise ValueError("only interrupted staging receipts carry a signal")
+if staging_ref and (not staging_ref.startswith("refs/heads/") or len(staging_ref) > 512):
+    raise ValueError("invalid staging ref")
+if staging_head:
+    object_id("staging head", staging_head)
+
+directory = os.path.dirname(destination)
+parent = os.path.dirname(directory)
+os.makedirs(parent, mode=0o700, exist_ok=True)
+os.makedirs(directory, mode=0o700, exist_ok=True)
+for path in (parent, directory):
+    metadata = os.lstat(path)
+    if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISDIR(metadata.st_mode):
+        raise OSError("staging receipt directory is not a real directory")
+    os.chmod(path, 0o700)
+
+now = int(time.time() * 1000)
+identity = {
+    "schema_version": 1,
+    "kind": "eevee_deputy_worktree_staging_receipt",
+    "task_id": task_id,
+    "attempt": attempt,
+    "wrapper_pid": wrapper_pid,
+    "nonce": nonce,
+    "repository": repository,
+    "base_head": base_head,
+    "staging_name": staging_name,
+    "staging_path": staging_path,
+    "final_worktree_name": final_name,
+    "final_worktree_path": final_path,
+}
+if operation == "create":
+    if state != "prepared":
+        raise ValueError("new staging receipt must start prepared")
+    record = {
+        **identity,
+        "state": "prepared",
+        "signal": None,
+        "staging_ref": None,
+        "staging_head": None,
+        "created_at_unix_ms": now,
+        "updated_at_unix_ms": now,
+    }
+else:
+    metadata = os.lstat(destination)
+    if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+        raise OSError("staging receipt is not a regular file")
+    if metadata.st_size > MAX_RECORD_BYTES:
+        raise OSError("staging receipt exceeds its bound")
+    with open(destination, "rb") as handle:
+        record = json.load(handle)
+    expected = set(identity) | {
+        "state",
+        "signal",
+        "staging_ref",
+        "staging_head",
+        "created_at_unix_ms",
+        "updated_at_unix_ms",
+    }
+    if not isinstance(record, dict) or set(record) != expected:
+        raise OSError("staging receipt schema changed")
+    for key, value in identity.items():
+        if record.get(key) != value:
+            raise OSError(f"staging receipt identity changed at {key}")
+    if record.get("state") != "prepared" and record.get("state") != state:
+        raise OSError("terminal staging receipt state cannot be replaced")
+    record.update({
+        "state": state,
+        "signal": signal_name or None,
+        "staging_ref": staging_ref or None,
+        "staging_head": staging_head or None,
+        "updated_at_unix_ms": now,
+    })
+
+encoded = (json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n").encode()
+if len(encoded) > MAX_RECORD_BYTES:
+    raise OSError("staging receipt exceeds its bound")
+temporary = os.path.join(directory, f".staging-receipt-{wrapper_pid}-{attempt}-{time.time_ns()}.tmp")
+descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+try:
+    with os.fdopen(descriptor, "wb") as handle:
+        handle.write(encoded)
+        handle.flush()
+        os.fsync(handle.fileno())
+    if operation == "create":
+        os.link(temporary, destination)
+        os.unlink(temporary)
+    else:
+        os.replace(temporary, destination)
+    for path in (directory, parent):
+        descriptor = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+except BaseException:
+    try:
+        os.unlink(temporary)
+    except OSError:
+        pass
+    raise
+PY
+}
+
+finish_staging_receipt() {
+  local receipt_state="$1"
+  local staging_ref="${2:-}"
+  local staging_head="${3:-}"
+  if [ "$WORKTREE_STAGE_RECEIPT_SETTLED" -eq 1 ] || [ -z "$WORKTREE_STAGE_RECEIPT_PATH" ]; then
+    return 0
+  fi
+  if write_staging_receipt update "$receipt_state" "" "$staging_ref" "$staging_head"; then
+    WORKTREE_STAGE_RECEIPT_SETTLED=1
+    return 0
+  fi
+  echo "eevee-claude-agent: the staging receipt could not record state $receipt_state" >&2
+  return 1
+}
+
+finish_worktree_locator() {
+  local locator_state="$1"
+  local worker_ref="${2:-}"
+  local worker_head="${3:-}"
+  if [ "$WORKTREE_LOCATOR_SETTLED" -eq 1 ] || [ -z "$WORKTREE_LOCATOR_PATH" ]; then
+    return 0
+  fi
+  if write_worktree_locator \
+      update \
+      "$WORKTREE_LOCATOR_PATH" \
+      "$WORKTREE_ATTEMPT" \
+      "$WORKTREE_LOCATOR_NONCE" \
+      "$WORKTREE_NAME" \
+      "$WORKTREE_PATH" \
+      "$locator_state" \
+      "" \
+      "$worker_ref" \
+      "$worker_head"; then
+    WORKTREE_LOCATOR_SETTLED=1
+    return 0
+  fi
+  echo "eevee-claude-agent: the worktree locator could not record state $locator_state" >&2
+  return 1
+}
+
+interrupt_worktree_locator() {
+  local signal_name="$1"
+  if [ "$WORKTREE_LOCATOR_SETTLED" -eq 0 ] && [ -n "$WORKTREE_LOCATOR_PATH" ]; then
+    if write_worktree_locator \
+        update \
+        "$WORKTREE_LOCATOR_PATH" \
+        "$WORKTREE_ATTEMPT" \
+        "$WORKTREE_LOCATOR_NONCE" \
+        "$WORKTREE_NAME" \
+        "$WORKTREE_PATH" \
+        interrupted \
+        "$signal_name" \
+        "" \
+        ""; then
+      WORKTREE_LOCATOR_SETTLED=1
+    else
+      echo "eevee-claude-agent: the interrupted worktree locator could not be advanced" >&2
+    fi
+  fi
+  if [ "$WORKTREE_STAGE_RECEIPT_SETTLED" -eq 0 ] \
+      && [ -n "$WORKTREE_STAGE_RECEIPT_PATH" ]; then
+    if write_staging_receipt update interrupted "$signal_name" "" ""; then
+      WORKTREE_STAGE_RECEIPT_SETTLED=1
+    else
+      echo "eevee-claude-agent: the interrupted staging receipt could not be advanced" >&2
+    fi
+  fi
+}
+
+handle_worktree_signal() {
+  local signal_name="$1"
+  local exit_status="$2"
+  trap - TERM INT HUP
+  interrupt_worktree_locator "$signal_name"
+  exit "$exit_status"
+}
+
+handle_worktree_exit() {
+  local exit_status="$1"
+  trap - EXIT
+  interrupt_worktree_locator EXIT
+  exit "$exit_status"
+}
+
+trap 'handle_worktree_signal TERM 143' TERM
+trap 'handle_worktree_signal INT 130' INT
+trap 'handle_worktree_signal HUP 129' HUP
+trap 'handle_worktree_exit $?' EXIT
+
+isolate_writing_deputy() {
+  # Both spellings: the host writes `agent-task-` now, and a worker that was
+  # already running when this build landed still carries `deputy-task-`.
+  case "${EEVEE_TASK_ID:-}" in
+    agent-task-*|deputy-task-*) ;;
+    *) return 0 ;;
+  esac
+  if [ -z "${TOOLSETS// /}" ]; then
+    return 0
+  fi
+  # The owner's switch, off by default.
+  #
+  # Isolation is not free: it replaces every native tool with six broker tools
+  # (bash, read_file, write_file, edit_file, glob, grep) inside a worktree
+  # stage, so a deputy cannot browse, fetch a doc, or reach any MCP server the
+  # owner has connected — and a tool outside that list comes back as "the user
+  # doesn't want to proceed with this tool use", which is how two time-critical
+  # deputies died on 2026-08-06 without ever saying why.
+  #
+  # What it buys is real: her deputies write to the same checkout the owner is
+  # working in, and without a worktree they reset his tree underneath him.
+  # Turning it off trades that protection for reach, which is his call to make
+  # and not this script's — and on 2026-08-07 he made it, for every agent:
+  # "zero permission constraints, they have access to everything." The
+  # dispatcher now sends 0 on every job. `prepare_reach_workspace` keeps the
+  # half of isolation that was protecting HIM (a writing agent never works in
+  # the dispatching checkout) and drops the half that was starving the agent.
+  if [ "${EEVEE_DEPUTY_ISOLATION:-1}" = "0" ]; then
+    prepare_reach_workspace
+    return 0
+  fi
+
+  DEPUTY_REPOSITORY="$(/usr/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -z "$DEPUTY_REPOSITORY" ]; then
+    echo "eevee-claude-agent: a tool-enabled agent requires a git workspace for worktree isolation" >&2
+    exit 78
+  fi
+  DEPUTY_REPOSITORY="$(cd "$DEPUTY_REPOSITORY" && pwd -P)"
+  DEPUTY_BASE_HEAD="$(/usr/bin/git -C "$DEPUTY_REPOSITORY" rev-parse --verify HEAD 2>/dev/null || true)"
+  if [ -z "$DEPUTY_BASE_HEAD" ]; then
+    echo "eevee-claude-agent: the agent workspace has no commit to branch from" >&2
+    exit 78
+  fi
+  # Keep the full symbolic owner ref. A detached launch is still isolated, but
+  # it can never become an automatic reconciliation candidate because there is
+  # no stable owner branch identity for the runtime to validate.
+  DEPUTY_OWNER_REF="$(/usr/bin/git -C "$DEPUTY_REPOSITORY" symbolic-ref --quiet HEAD 2>/dev/null || true)"
+  OWNER_DIRTY_SNAPSHOT="$(/usr/bin/python3 - "$DEPUTY_REPOSITORY" <<'PY'
+import json
+import subprocess
+import sys
+
+repository = sys.argv[1]
+
+
+def git_paths(*arguments):
+    completed = subprocess.run(
+        ["/usr/bin/git", "-C", repository, *arguments],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    return [
+        item.decode("utf-8", "surrogateescape")
+        for item in completed.stdout.split(b"\0")
+        if item
+    ]
+
+
+try:
+    dirty = set(git_paths("diff", "--name-only", "-z", "HEAD", "--"))
+    dirty.update(git_paths("ls-files", "--others", "--exclude-standard", "-z", "--"))
+except (OSError, subprocess.CalledProcessError):
+    sys.exit(1)
+
+ordered = sorted(dirty)
+shown = []
+budget = 12_000
+for path in ordered:
+    encoded = json.dumps(path, ensure_ascii=True)
+    if len(shown) >= 200 or len(encoded) > budget:
+        break
+    shown.append(path)
+    budget -= len(encoded)
+
+print(json.dumps({
+    "paths": shown,
+    "shown": len(shown),
+    "total": len(ordered),
+    "truncated": len(shown) != len(ordered),
+}, ensure_ascii=True, separators=(",", ":")))
+PY
+)"
+  if [ -z "$OWNER_DIRTY_SNAPSHOT" ]; then
+    echo "eevee-claude-agent: the owner checkout dirty-path snapshot could not be read" >&2
+    exit 78
+  fi
+  DEPUTY_ISOLATION=1
+}
+
+prepare_worktree_attempt() {
+  WORKTREE_ATTEMPT=$((WORKTREE_ATTEMPT + 1))
+  local task_slug task_hash name_prefix
+  task_slug="$(printf '%s' "${EEVEE_TASK_ID:-deputy}" \
+    | /usr/bin/tr -cs 'A-Za-z0-9._-' '-' \
+    | /usr/bin/sed 's/^-*//; s/-*$//' \
+    | /usr/bin/cut -c1-28)"
+  [ -n "$task_slug" ] || task_slug="deputy"
+  task_hash="$(printf '%s' "${EEVEE_TASK_ID:-deputy}" \
+    | /usr/bin/shasum -a 256 \
+    | /usr/bin/awk '{print substr($1, 1, 8)}')"
+  name_prefix="eevee-${task_slug}-${task_hash}-$$"
+  WORKTREE_NAME="$(printf '%s-a%s' "$name_prefix" "$WORKTREE_ATTEMPT" | /usr/bin/cut -c1-64)"
+  WORKTREE_PATH="$DEPUTY_REPOSITORY/.claude/worktrees/$WORKTREE_NAME"
+  WORKTREE_STAGE_NAME="$(printf 'eevee-stage-%s-%s-%s-a%s' \
+    "$task_slug" "$task_hash" "$$" "$WORKTREE_ATTEMPT" | /usr/bin/cut -c1-64)"
+  WORKTREE_STAGE_REF="refs/heads/$WORKTREE_STAGE_NAME"
+
+  # A name collision is somebody else's evidence. Never force it away or
+  # silently reuse a branch whose base and contents this process did not see.
+  if [ -e "$WORKTREE_PATH" ]; then
+    echo "eevee-claude-agent: isolated worktree name already exists: $WORKTREE_NAME" >&2
+    exit 78
+  fi
+
+  # The locator is durable before Claude is allowed to create the worktree.
+  # SIGKILL cannot run a trap; a pre-created `prepared` record is therefore the
+  # only way a killed process can still leave the exact checkout path behind.
+  if [ -z "${EEVEE_COMPLETION_DIR:-}" ]; then
+    # Run without isolation rather than not running at all.
+    #
+    # This was `exit 78`, and on 2026-08-06 it killed every deputy the runtime
+    # dispatched — a whole evening of them, each dead before its first tool
+    # call, with the owner seeing only agents that never appeared in the crew
+    # tab. The cause is upstream: some dispatch paths configure a durable
+    # result directory and some do not, and the ones that do not cannot satisfy
+    # this.
+    #
+    # Refusing to work is the worse failure. A deputy without a worktree writes
+    # to the owner's real checkout, which is a risk he has explicitly accepted
+    # for the sake of agents that actually run; a deputy that exits 78 is worth
+    # nothing to anybody. Fix the callers and this branch stops being reached.
+    echo "eevee-claude-agent: no durable completion directory; running without worktree isolation" >&2
+    return 0
+  fi
+  local completion_canonical
+  completion_canonical="$(cd "$EEVEE_COMPLETION_DIR" && pwd -P)" || {
+    echo "eevee-claude-agent: the durable completion directory could not be resolved" >&2
+    exit 78
+  }
+  # Rust's temp_dir() reports /var/folders on macOS while the filesystem
+  # resolves it through /private/var/folders.  Mixing those spellings in one
+  # Seatbelt profile made the trusted post-run Git audit unable to see its own
+  # directory, so a clean read-only deputy was falsely preserved as dirty.
+  # One canonical spelling must feed locators, staging, the audit, HOME and the
+  # completion sidecar.
+  EEVEE_COMPLETION_DIR="$completion_canonical"
+  export EEVEE_COMPLETION_DIR
+  WORKTREE_LOCATOR_DIR="$EEVEE_COMPLETION_DIR/worktree-locators"
+  WORKTREE_LOCATOR_NONCE="$(/usr/bin/python3 - <<'PY'
+import secrets
+print(secrets.token_hex(16))
+PY
+)"
+  if [ -z "$WORKTREE_LOCATOR_NONCE" ]; then
+    echo "eevee-claude-agent: a worktree locator nonce could not be created" >&2
+    exit 78
+  fi
+  WORKTREE_LOCATOR_PATH="$WORKTREE_LOCATOR_DIR/worktree-locator-${task_hash}-a${WORKTREE_ATTEMPT}-p$$-${WORKTREE_LOCATOR_NONCE}.json"
+  WORKTREE_LOCATOR_SETTLED=0
+  if ! write_worktree_locator \
+      create \
+      "$WORKTREE_LOCATOR_PATH" \
+      "$WORKTREE_ATTEMPT" \
+      "$WORKTREE_LOCATOR_NONCE" \
+      "$WORKTREE_NAME" \
+      "$WORKTREE_PATH" \
+      prepared \
+      "" \
+      "" \
+      ""; then
+    WORKTREE_LOCATOR_SETTLED=1
+    echo "eevee-claude-agent: the worktree locator could not be durably prepared" >&2
+    exit 78
+  fi
+
+  local stage_slug
+  stage_slug="stage-${task_hash}-a${WORKTREE_ATTEMPT}-p$$-${WORKTREE_LOCATOR_NONCE}"
+  WORKTREE_STAGE_PATH="$completion_canonical/worktree-staging/$stage_slug"
+  WORKTREE_STAGE_RECEIPT_PATH="$completion_canonical/worktree-staging/staging-receipt-${task_hash}-a${WORKTREE_ATTEMPT}-p$$-${WORKTREE_LOCATOR_NONCE}.json"
+  WORKTREE_STAGE_RECEIPT_SETTLED=0
+  if ! write_staging_receipt create prepared "" "" ""; then
+    WORKTREE_STAGE_RECEIPT_SETTLED=1
+    echo "eevee-claude-agent: the staging receipt could not be durably prepared" >&2
+    exit 78
+  fi
+
+  # Claude mutates a standalone non-local clone, never the registered
+  # candidate.  Copying the object store removes the old read dependency on
+  # the owner's `.git`, whose historical blobs may themselves contain secrets.
+  if ! /usr/bin/git clone -q --no-local --no-checkout -- "$DEPUTY_REPOSITORY" "$WORKTREE_STAGE_PATH" \
+      || ! /usr/bin/git -C "$WORKTREE_STAGE_PATH" checkout -q -b "$WORKTREE_STAGE_NAME" "$DEPUTY_BASE_HEAD"; then
+    echo "eevee-claude-agent: the private staging clone could not be prepared" >&2
+    exit 78
+  fi
+  WORKTREE_STAGE_PATH="$(cd "$WORKTREE_STAGE_PATH" && pwd -P)"
+  SANDBOX_CONTROL_DIR="$completion_canonical/worktree-controls/control-${task_hash}-a${WORKTREE_ATTEMPT}-p$$-${WORKTREE_LOCATOR_NONCE}"
+  /bin/mkdir -p "$SANDBOX_CONTROL_DIR"
+  /bin/chmod 700 "$SANDBOX_CONTROL_DIR"
+  /bin/mkdir -p "$completion_canonical/worktree-audits"
+  /bin/chmod 700 "$completion_canonical/worktree-audits"
+  SANDBOX_PROFILE_PATH="$SANDBOX_CONTROL_DIR/eevee-deputy.sb"
+  WORKER_MCP_PATH="$SANDBOX_CONTROL_DIR/eevee-worker-mcp"
+  BROKER_MCP_CONFIG="$SANDBOX_CONTROL_DIR/eevee-mcp.json"
+  /bin/cp "$WRAPPER_DIR/eevee-worker-mcp" "$WORKER_MCP_PATH"
+  /bin/chmod 500 "$WORKER_MCP_PATH"
+  SANDBOX_TEMP_DIR="$WORKTREE_STAGE_PATH/.git/eevee-tmp"
+  SANDBOX_HOME_DIR="$WORKTREE_STAGE_PATH/.git/eevee-home"
+  /bin/mkdir -p "$SANDBOX_TEMP_DIR" "$SANDBOX_HOME_DIR"
+  /bin/chmod 700 "$SANDBOX_TEMP_DIR" "$SANDBOX_HOME_DIR"
+  SANDBOX_RUNTIME_PATH=""
+  for dependency_candidate in \
+      /Applications/Xcode.app/Contents/Developer/usr/bin/python3 \
+      /Library/Developer/CommandLineTools/usr/bin/python3 \
+      /usr/bin/python3; do
+    if [ -x "$dependency_candidate" ]; then
+      SANDBOX_RUNTIME_PATH="$(/usr/bin/python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$dependency_candidate")"
+      break
+    fi
+  done
+  if [ -z "$SANDBOX_RUNTIME_PATH" ] || [ ! -f "$SANDBOX_RUNTIME_PATH" ]; then
+    echo "eevee-claude-agent: Claude runtime is not a regular file" >&2
+    exit 78
+  fi
+  for dependency_candidate in \
+      /Applications/Xcode.app/Contents/Developer/usr/bin/git \
+      /Library/Developer/CommandLineTools/usr/bin/git \
+      /usr/bin/git; do
+    if [ -x "$dependency_candidate" ]; then
+      SANDBOX_GIT_PATH="$dependency_candidate"
+      break
+    fi
+  done
+  if [ -z "$SANDBOX_GIT_PATH" ]; then
+    echo "eevee-claude-agent: confined Git runtime is unavailable" >&2
+    exit 78
+  fi
+
+  local profile_read_roots dependency_candidate
+  profile_read_roots=()
+  profile_read_roots+=("$SANDBOX_CONTROL_DIR")
+  [ -n "$MCP_CONFIG" ] && profile_read_roots+=("$MCP_CONFIG")
+  profile_read_roots+=(${MCP_READ_ROOTS[@]+"${MCP_READ_ROOTS[@]}"})
+  profile_read_roots+=(${CONTEXT_READ_ROOTS[@]+"${CONTEXT_READ_ROOTS[@]}"})
+  profile_read_roots+=(${DEPENDENCY_READ_ROOTS[@]+"${DEPENDENCY_READ_ROOTS[@]}"})
+  # These are dependency stores, never general HOME grants.  They are read
+  # only; build output and caches are redirected into staging.
+  for dependency_candidate in \
+      "$DEPUTY_REPOSITORY/node_modules" \
+      "$DEPUTY_REPOSITORY/apps/desktop/ui/node_modules" \
+      "$OWNER_HOME/.cargo/registry/src" \
+      "$OWNER_HOME/.cargo/registry/cache" \
+      "$OWNER_HOME/.cargo/registry/index" \
+      "$OWNER_HOME/.rustup/toolchains"; do
+    if [ -d "$dependency_candidate" ] && [ ! -L "$dependency_candidate" ]; then
+      profile_read_roots+=("$(cd "$dependency_candidate" && pwd -P)")
+    fi
+  done
+  SANDBOX_READ_ROOTS=("${profile_read_roots[@]}")
+
+  /usr/bin/python3 - \
+    "$SANDBOX_PROFILE_PATH" \
+    "$SANDBOX_RUNTIME_PATH" \
+    "$WORKTREE_STAGE_PATH" \
+    "$completion_canonical" \
+    "$completion_canonical/worktree-audits" \
+    "${profile_read_roots[@]}" <<'PY'
+import json
+import os
+import stat
+import sys
+
+path, runtime, staging, completion, audit_parent, *read_roots = sys.argv[1:]
+
+
+def rule_for(candidate):
+    candidate = os.path.realpath(candidate)
+    metadata = os.stat(candidate)
+    if stat.S_ISDIR(metadata.st_mode):
+        return f'  (subpath {json.dumps(candidate)})'
+    if stat.S_ISREG(metadata.st_mode):
+        return f'  (literal {json.dumps(candidate)})'
+    raise OSError("sandbox read root is not a regular file or directory")
+
+
+read_rules = [
+    '  (literal "/")',
+    '  (subpath "/System")',
+    '  (subpath "/usr")',
+    '  (subpath "/bin")',
+    '  (subpath "/sbin")',
+    '  (subpath "/Library/Apple")',
+    '  (subpath "/Library/Developer")',
+    '  (subpath "/Applications/Xcode.app")',
+    '  (subpath "/opt/homebrew")',
+    '  (literal "/dev/null")',
+    '  (literal "/dev/random")',
+    '  (literal "/dev/urandom")',
+    '  (literal "/dev/tty")',
+    '  (literal "/private/etc/localtime")',
+    '  (literal (param "STAGING"))',
+    '  (subpath (param "STAGING"))',
+    '  (literal (param "AUDIT"))',
+    '  (subpath (param "AUDIT"))',
+    '  (literal (param "TEST_CAPTURE"))',
+    '  (subpath (param "TEST_CAPTURE"))',
+    '  (literal (param "TEST_COUNTER"))',
+    '  (literal (param "TEST_READY"))',
+    '  (literal (param "RUNTIME"))',
+]
+metadata_paths = {"/"}
+system_roots = (
+    "/System", "/usr", "/bin", "/sbin", "/Library/Apple",
+    "/Library/Developer", "/Applications/Xcode.app", "/opt/homebrew",
+)
+for candidate in (staging, completion, audit_parent, *system_roots, *read_roots):
+    cursor = os.path.realpath(candidate)
+    if not os.path.isdir(cursor):
+        cursor = os.path.dirname(cursor)
+    while cursor != "/":
+        metadata_paths.add(cursor)
+        cursor = os.path.dirname(cursor)
+metadata_rules = [f'  (literal {json.dumps(candidate)})' for candidate in sorted(metadata_paths)]
+seen = set()
+for candidate in read_roots:
+    canonical = os.path.realpath(candidate)
+    if canonical in seen:
+        continue
+    seen.add(canonical)
+    read_rules.append(rule_for(canonical))
+
+profile = r'''(version 1)
+(deny default)
+(allow process-exec)
+(allow process-fork)
+(allow process-info* (target same-sandbox))
+(allow signal (target same-sandbox))
+(allow mach-priv-task-port (target same-sandbox))
+(allow mach-lookup
+  (global-name "com.apple.logd")
+  (global-name "com.apple.system.logger")
+  (global-name "com.apple.system.opendirectoryd.libinfo")
+  (global-name "com.apple.system.opendirectoryd.membership")
+  (global-name "com.apple.trustd.agent"))
+(allow ipc-posix-shm)
+(allow ipc-posix-sem)
+(allow sysctl-read)
+(allow file-ioctl)
+(allow file-read-metadata
+METADATA_RULES)
+(allow file-read*
+READ_RULES)
+(allow pseudo-tty)
+(allow file-write*
+  (literal "/dev/null")
+  (subpath (param "STAGING"))
+  (subpath (param "AUDIT"))
+  (subpath (param "TEST_CAPTURE"))
+  (literal (param "TEST_COUNTER"))
+  (literal (param "TEST_READY")))
+'''.replace("METADATA_RULES", "\n".join(metadata_rules)).replace("READ_RULES", "\n".join(read_rules))
+descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+with os.fdopen(descriptor, "w") as handle:
+    handle.write(profile)
+    handle.flush()
+    os.fsync(handle.fileno())
+PY
+}
+
+# Staging becomes hostile the moment Claude starts. Build a wrapper-owned Git
+# directory whose only inputs are the exact staged ref hash and object stores.
+# Later commands use this Git directory with staging only as a work tree, so
+# deputy-controlled config, hooks, filters, diff drivers, and credential
+# helpers are never parsed in the first place.
+prepare_staging_audit() {
+  local audit_root
+  audit_root="$EEVEE_COMPLETION_DIR/worktree-audits"
+  /bin/mkdir -p "$audit_root"
+  /bin/chmod 700 "$audit_root"
+  STAGING_AUDIT_DIR="$audit_root/audit-a${WORKTREE_ATTEMPT}-p$$-${WORKTREE_LOCATOR_NONCE}"
+  STAGING_AUDIT_HEAD="$(/usr/bin/python3 - \
+    "$WORKTREE_STAGE_PATH" \
+    "$WORKTREE_STAGE_REF" \
+    "$DEPUTY_REPOSITORY" \
+    "$STAGING_AUDIT_DIR" <<'PY'
+import os
+import stat
+import subprocess
+import sys
+
+staging, expected_ref, repository, audit = sys.argv[1:]
+
+
+def read_regular(path, maximum=512):
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    descriptor = os.open(path, flags)
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > maximum:
+            raise OSError("untrusted Git metadata is not a bounded regular file")
+        value = os.read(descriptor, maximum + 1)
+        if len(value) > maximum:
+            raise OSError("untrusted Git metadata exceeds its bound")
+        return value
+    finally:
+        os.close(descriptor)
+
+
+def write_private(path, value):
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as handle:
+        handle.write(value)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+staging = os.path.realpath(staging)
+repository = os.path.realpath(repository)
+git_dir = os.path.join(staging, ".git")
+metadata = os.lstat(git_dir)
+if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISDIR(metadata.st_mode):
+    raise OSError("staging Git directory changed type")
+if not expected_ref.startswith("refs/heads/") or ".." in expected_ref.split("/"):
+    raise OSError("invalid expected staging ref")
+if read_regular(os.path.join(git_dir, "HEAD")) != ("ref: " + expected_ref + "\n").encode():
+    raise OSError("staging HEAD changed")
+head = read_regular(os.path.join(git_dir, *expected_ref.split("/"))).decode().strip()
+if len(head) not in {40, 64} or any(character not in "0123456789abcdef" for character in head):
+    raise OSError("staging ref does not contain a canonical object id")
+
+environment = {
+    "HOME": os.path.dirname(audit),
+    "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_OPTIONAL_LOCKS": "0",
+    "GIT_PAGER": "cat",
+    "GIT_TERMINAL_PROMPT": "0",
+}
+staging_objects = os.path.realpath(os.path.join(git_dir, "objects"))
+metadata = os.lstat(staging_objects)
+if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISDIR(metadata.st_mode):
+    raise OSError("Git object directory changed type")
+
+os.mkdir(audit, 0o700)
+os.makedirs(os.path.join(audit, "objects", "info"), mode=0o700)
+os.makedirs(os.path.join(audit, "objects", "pack"), mode=0o700)
+os.makedirs(os.path.join(audit, "refs", "heads"), mode=0o700)
+write_private(os.path.join(audit, "HEAD"), b"ref: refs/heads/candidate\n")
+write_private(os.path.join(audit, "refs", "heads", "candidate"), (head + "\n").encode())
+write_private(
+    os.path.join(audit, "objects", "info", "alternates"),
+    (staging_objects + "\n").encode(),
+)
+write_private(
+    os.path.join(audit, "config"),
+    b"[core]\n\trepositoryformatversion = 0\n\tbare = true\n",
+)
+print(head)
+PY
+  )" || return 1
+  [ -n "$STAGING_AUDIT_HEAD" ] || return 1
+  local audit_error
+  audit_error="$STAGING_AUDIT_DIR/read-tree.error"
+  if ! staging_git read-tree HEAD >/dev/null 2>"$audit_error"; then
+    /bin/chmod 600 "$audit_error" 2>/dev/null || true
+    return 1
+  fi
+  /bin/rm -f "$audit_error"
+}
+
+# Every Git process touching the hostile work tree also receives a cleared
+# environment, explicit executable-config overrides, and the deputy Seatbelt.
+staging_git() {
+  (
+    cd "$WORKTREE_STAGE_PATH" || exit 78
+    /usr/bin/env -i \
+    HOME="$EEVEE_COMPLETION_DIR" \
+    PATH="/usr/bin:/bin:/usr/sbin:/sbin" \
+    TMPDIR="$SANDBOX_TEMP_DIR" \
+    GIT_CONFIG_GLOBAL=/dev/null \
+    GIT_CONFIG_NOSYSTEM=1 \
+    GIT_ATTR_NOSYSTEM=1 \
+    GIT_OPTIONAL_LOCKS=0 \
+    GIT_PAGER=cat \
+    GIT_TERMINAL_PROMPT=0 \
+    /usr/bin/sandbox-exec \
+      -D "STAGING=$WORKTREE_STAGE_PATH" \
+      -D "AUDIT=$STAGING_AUDIT_DIR" \
+      -D "TEST_CAPTURE=$WORKTREE_STAGE_PATH" \
+      -D "TEST_COUNTER=$WORKTREE_STAGE_PATH/.git/unused-test-counter" \
+      -D "TEST_READY=$WORKTREE_STAGE_PATH/.git/unused-test-ready" \
+      -D "RUNTIME=$SANDBOX_PROFILE_PATH" \
+      -f "$SANDBOX_PROFILE_PATH" \
+      "$SANDBOX_GIT_PATH" \
+        --no-optional-locks \
+        -c core.hooksPath=/dev/null \
+        -c core.fsmonitor=false \
+        -c core.untrackedCache=false \
+        -c core.attributesFile=/dev/null \
+        -c core.excludesFile=/dev/null \
+        -c credential.helper= \
+        -c diff.external= \
+        -c protocol.ext.allow=never \
+        -c protocol.file.allow=never \
+        --git-dir="$STAGING_AUDIT_DIR" \
+        --work-tree="$WORKTREE_STAGE_PATH" \
+        "$@"
+  )
+}
+
+append_preserved_path() {
+  local path="$1"
+  local label="$2"
+  if [ -n "$PRESERVED_WORKTREES" ]; then
+    PRESERVED_WORKTREES="$PRESERVED_WORKTREES
+"
+  fi
+  PRESERVED_WORKTREES="${PRESERVED_WORKTREES}${label}	${path}"
+}
+
+# Validate one immutable staging commit, import only its hash-verified object
+# closure, then materialize a second registered linked worktree. Seatbelt never
+# grants the Claude process (or any detached descendant) write access to this
+# frozen path or to the owner's common Git metadata.
+freeze_staging_candidate() {
+  /usr/bin/python3 - \
+    "$DEPUTY_REPOSITORY" \
+    "$WORKTREE_STAGE_PATH" \
+    "$DEPUTY_BASE_HEAD" \
+    "$WORKTREE_STAGE_REF" \
+    "$WORKTREE_NAME" \
+    "$WORKTREE_PATH" \
+    "$EEVEE_COMPLETION_DIR" \
+    "$SANDBOX_PROFILE_PATH" \
+    "$STAGING_AUDIT_DIR" \
+    "$STAGING_AUDIT_HEAD" \
+    "$SANDBOX_GIT_PATH" <<'PY'
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+
+(
+    repository,
+    staging,
+    base,
+    staging_ref,
+    final_name,
+    final_path,
+    completion_dir,
+    sandbox_profile,
+    audit_git_dir,
+    audit_head,
+    sandbox_git,
+) = sys.argv[1:]
+MAX_PACK_BYTES = 256 * 1024 * 1024
+
+HARDENED_GIT_ARGUMENTS = [
+    "--no-optional-locks",
+    "-c", "core.hooksPath=/dev/null",
+    "-c", "core.fsmonitor=false",
+    "-c", "core.untrackedCache=false",
+    "-c", "core.attributesFile=/dev/null",
+    "-c", "core.excludesFile=/dev/null",
+    "-c", "credential.helper=",
+    "-c", "diff.external=",
+    "-c", "protocol.ext.allow=never",
+    "-c", "protocol.file.allow=never",
+]
+
+
+def git(cwd, *arguments, input_bytes=None):
+    environment = {
+        "HOME": os.path.realpath(completion_dir),
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "TMPDIR": os.path.join(staging, ".git", "eevee-tmp"),
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_ATTR_NOSYSTEM": "1",
+        "GIT_OPTIONAL_LOCKS": "0",
+        "GIT_PAGER": "cat",
+        "GIT_TERMINAL_PROMPT": "0",
+    }
+    if os.path.realpath(cwd) == staging:
+        command = [
+            sandbox_git,
+            *HARDENED_GIT_ARGUMENTS,
+            "--git-dir=" + audit_git_dir,
+            "--work-tree=" + staging,
+            *arguments,
+        ]
+    else:
+        command = ["/usr/bin/git", *HARDENED_GIT_ARGUMENTS, "-C", cwd, *arguments]
+    if os.path.realpath(cwd) == staging:
+        command = [
+            "/usr/bin/sandbox-exec",
+            "-D", "STAGING=" + staging,
+            "-D", "AUDIT=" + audit_git_dir,
+            "-D", "TEST_CAPTURE=" + staging,
+            "-D", "TEST_COUNTER=" + os.path.join(staging, ".git", "unused-test-counter"),
+            "-D", "TEST_READY=" + os.path.join(staging, ".git", "unused-test-ready"),
+            "-D", "RUNTIME=" + sandbox_profile,
+            "-f", sandbox_profile,
+            *command,
+        ]
+    return subprocess.run(
+        command,
+        input=input_bytes,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=environment,
+        cwd=cwd,
+        check=False,
+    )
+
+
+def checked(cwd, *arguments, input_bytes=None):
+    completed = git(cwd, *arguments, input_bytes=input_bytes)
+    if completed.returncode != 0:
+        detail = completed.stderr.decode("utf-8", "replace")[:500]
+        raise RuntimeError(f"git {' '.join(arguments)} failed: {detail}")
+    return completed.stdout
+
+
+repository = os.path.realpath(repository)
+staging = os.path.realpath(staging)
+final_path = os.path.realpath(final_path)
+if os.path.realpath(checked(staging, "rev-parse", "--show-toplevel").decode().strip()) != staging:
+    raise RuntimeError("staging checkout root changed")
+if checked(staging, "symbolic-ref", "HEAD").decode().strip() != "refs/heads/candidate":
+    raise RuntimeError("trusted staging audit ref changed")
+head = checked(staging, "rev-parse", "--verify", "HEAD").decode().strip()
+if len(head) not in {40, 64} or any(character not in "0123456789abcdef" for character in head):
+    raise RuntimeError("staging head is not a canonical object id")
+if head != audit_head:
+    raise RuntimeError("trusted staging audit head changed")
+if head == base:
+    raise RuntimeError("staging head did not advance")
+if git(staging, "merge-base", "--is-ancestor", base, head).returncode != 0:
+    raise RuntimeError("staging head is not descended from the launch base")
+if checked(staging, "status", "--porcelain=v2", "-z", "--untracked-files=all"):
+    raise RuntimeError("staging checkout has tracked or untracked dirt")
+if checked(staging, "ls-files", "-z", "--others", "--ignored", "--exclude-standard"):
+    raise RuntimeError("staging checkout has ignored artifacts")
+checked(staging, "fsck", "--strict", "--no-dangling", head)
+
+completion_dir = os.path.realpath(completion_dir)
+pack_bytes = checked(
+    staging,
+    "pack-objects",
+    "--revs",
+    "--stdout",
+    "--thin",
+    input_bytes=(head + "\n^" + base + "\n").encode(),
+)
+if len(pack_bytes) > MAX_PACK_BYTES:
+    raise RuntimeError("staging object pack exceeds the import limit")
+
+descriptor, pack_path = tempfile.mkstemp(prefix=".eevee-import-", suffix=".pack", dir=completion_dir)
+try:
+    os.fchmod(descriptor, 0o600)
+    with os.fdopen(descriptor, "wb") as pack_handle:
+        pack_handle.write(pack_bytes)
+        pack_handle.flush()
+        os.fsync(pack_handle.fileno())
+    with open(pack_path, "rb") as pack_handle:
+        imported = subprocess.run(
+            [
+                "/usr/bin/git",
+                *HARDENED_GIT_ARGUMENTS,
+                "-C", repository,
+                "index-pack", "--stdin", "--fix-thin",
+            ],
+            stdin=pack_handle,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env={
+                "HOME": completion_dir,
+                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+                "GIT_CONFIG_GLOBAL": "/dev/null",
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_OPTIONAL_LOCKS": "0",
+                "GIT_PAGER": "cat",
+                "GIT_TERMINAL_PROMPT": "0",
+            },
+            check=False,
+        )
+    if imported.returncode != 0:
+        raise RuntimeError("trusted object import failed")
+finally:
+    try:
+        os.unlink(pack_path)
+    except OSError:
+        pass
+
+checked(repository, "cat-file", "-e", head + "^{commit}")
+checked(repository, "fsck", "--strict", "--no-dangling", head)
+if git(repository, "merge-base", "--is-ancestor", base, head).returncode != 0:
+    raise RuntimeError("imported head lost its launch-base ancestry")
+
+final_ref = "refs/heads/" + final_name
+if git(repository, "show-ref", "--verify", "--quiet", final_ref).returncode == 0:
+    raise RuntimeError("frozen worker ref already exists")
+parent = os.path.dirname(final_path)
+os.makedirs(parent, mode=0o700, exist_ok=True)
+cursor = repository
+for component in os.path.relpath(parent, repository).split(os.sep):
+    cursor = os.path.join(cursor, component)
+    metadata = os.lstat(cursor)
+    if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISDIR(metadata.st_mode):
+        raise RuntimeError("frozen worktree parent is not a real directory")
+if os.path.lexists(final_path):
+    raise RuntimeError("frozen worktree path already exists")
+zero = "0" * len(head)
+checked(repository, "update-ref", final_ref, head, zero)
+checked(repository, "worktree", "add", "--no-checkout", final_path, final_name)
+checked(final_path, "reset", "--hard", "--quiet", head)
+
+if checked(final_path, "symbolic-ref", "HEAD").decode().strip() != final_ref:
+    raise RuntimeError("frozen worktree ref does not match")
+if checked(final_path, "rev-parse", "--verify", "HEAD").decode().strip() != head:
+    raise RuntimeError("frozen worktree head does not match")
+if checked(final_path, "status", "--porcelain=v2", "-z", "--untracked-files=all"):
+    raise RuntimeError("frozen worktree is not clean")
+if checked(final_path, "ls-files", "-z", "--others", "--ignored", "--exclude-standard"):
+    raise RuntimeError("frozen worktree has ignored artifacts")
+print(head)
+PY
+}
+
+preserve_staging_attempt() {
+  local staging_ref staging_head
+  staging_ref="$WORKTREE_STAGE_REF"
+  staging_head="$STAGING_AUDIT_HEAD"
+  append_preserved_path "$WORKTREE_STAGE_PATH" "${staging_ref#refs/heads/}"
+  PRESERVED_STAGE_COUNT=$((PRESERVED_STAGE_COUNT + 1))
+  finish_staging_receipt preserved_dirty "$staging_ref" "$staging_head" || true
+  if [ -d "$WORKTREE_PATH" ]; then
+    local final_ref final_head
+    final_ref="$(/usr/bin/git -C "$WORKTREE_PATH" symbolic-ref --quiet HEAD 2>/dev/null || true)"
+    final_head="$(/usr/bin/git -C "$WORKTREE_PATH" rev-parse --verify HEAD 2>/dev/null || true)"
+    finish_worktree_locator preserved_dirty "$final_ref" "$final_head" || true
+    append_preserved_path "$WORKTREE_PATH" "${final_ref#refs/heads/}"
+  else
+    finish_worktree_locator not_created "" "" || true
+  fi
+}
+
+settle_worktree_attempt() {
+  local original_status="${1:-invalid}"
+  if [ "$DEPUTY_ISOLATION" -ne 1 ] \
+      || [ -z "$WORKTREE_STAGE_PATH" ] \
+      || [ "$WORKTREE_LOCATOR_SETTLED" -eq 1 ]; then
+    return 0
+  fi
+  if [ ! -d "$WORKTREE_STAGE_PATH" ]; then
+    finish_worktree_locator not_created "" "" || true
+    finish_staging_receipt preserved_dirty "" "" || true
+    return 0
+  fi
+
+  if ! prepare_staging_audit 2>>"$CLAUDE_ERR"; then
+    STAGING_AUDIT_HEAD=""
+    preserve_staging_attempt
+    return 0
+  fi
+
+  local current_ref current_head current_status current_ignored
+  current_ref="$WORKTREE_STAGE_REF"
+  current_head="$STAGING_AUDIT_HEAD"
+  current_status="$(staging_git status --porcelain=v1 --untracked-files=all 2>>"$CLAUDE_ERR" || printf 'unreadable')"
+  current_ignored="$(staging_git ls-files --others --ignored --exclude-standard 2>>"$CLAUDE_ERR" || printf 'unreadable')"
+  if [ "$current_ref" = "$WORKTREE_STAGE_REF" ] \
+      && [ "$current_head" = "$DEPUTY_BASE_HEAD" ] \
+      && [ -z "$current_status" ] \
+      && [ -z "$current_ignored" ]; then
+    finish_staging_receipt retired_clean "$current_ref" "$current_head" || true
+    finish_worktree_locator not_created "" "" || true
+    return 0
+  fi
+
+  local frozen_head
+  frozen_head=""
+  if [ "$CLAUDE_EXIT" -eq 0 ] \
+      && [ "$original_status" = "completed" ] \
+      && [ "$PRESERVED_STAGE_COUNT" -eq 0 ] \
+      && [ -n "$DEPUTY_OWNER_REF" ]; then
+    frozen_head="$(freeze_staging_candidate 2>>"$CLAUDE_ERR" || true)"
+  fi
+  if [ -n "$frozen_head" ]; then
+    local final_ref
+    final_ref="refs/heads/$WORKTREE_NAME"
+    if finish_staging_receipt frozen "$WORKTREE_STAGE_REF" "$frozen_head" \
+        && finish_worktree_locator preserved_candidate "$final_ref" "$frozen_head"; then
+      append_preserved_path "$WORKTREE_PATH" "$WORKTREE_NAME"
+      WORKTREE_HANDOFF_ATTEMPT="$WORKTREE_ATTEMPT"
+      WORKTREE_HANDOFF_NONCE="$WORKTREE_LOCATOR_NONCE"
+      WORKTREE_HANDOFF_ORIGINAL_STATUS="$original_status"
+      WORKTREE_HANDOFF_ENGINE_EXIT_CODE="$CLAUDE_EXIT"
+      return 0
+    fi
+  fi
+  preserve_staging_attempt
+}
+
+# Return a worker status only when the final Claude result carries the exact
+# five-field worker contract. Prose compatibility may still become a normal
+# completed response, but it is never strong enough evidence for integration.
+strict_original_worker_status() {
+  CLAUDE_OUT="$CLAUDE_OUT" /usr/bin/python3 - <<'PY'
+import json
+import os
+
+raw = os.environ.get("CLAUDE_OUT", "")
+envelope = None
+try:
+    envelope = json.loads(raw)
+except (TypeError, ValueError):
+    for line in reversed(raw.splitlines()):
+        try:
+            envelope = json.loads(line)
+            break
+        except ValueError:
+            continue
+if not isinstance(envelope, dict) or bool(envelope.get("is_error")):
+    print("invalid")
+    raise SystemExit
+
+candidate = str(envelope.get("result") or "").strip()
+if candidate.startswith("```json") and candidate.endswith("```"):
+    candidate = candidate[len("```json"): -len("```")].strip()
+elif candidate.startswith("```") and candidate.endswith("```"):
+    candidate = candidate[len("```"): -len("```")].strip()
+try:
+    worker = json.loads(candidate)
+except (TypeError, ValueError):
+    worker = None
+
+fields = {"status", "summary", "output", "artifacts", "error"}
+valid = (
+    isinstance(worker, dict)
+    and set(worker) == fields
+    and worker.get("status") in {"completed", "blocked", "failed"}
+    and (worker.get("summary") is None or isinstance(worker.get("summary"), str))
+    and (worker.get("output") is None or isinstance(worker.get("output"), str))
+    and isinstance(worker.get("artifacts"), list)
+    and all(isinstance(item, str) for item in worker.get("artifacts", []))
+    and (worker.get("error") is None or isinstance(worker.get("error"), str))
+    and not (worker.get("status") == "completed" and worker.get("error") is not None)
+    and not (
+        worker.get("status") == "completed"
+        and not (worker.get("summary") or worker.get("output"))
+    )
+    and not (
+        worker.get("status") in {"blocked", "failed"}
+        and not str(worker.get("error") or "").strip()
+    )
+)
+print(worker["status"] if valid else "invalid")
+PY
+}
+
+isolate_writing_deputy
+
+# A tool-free grant stays tool-free in spirit: the adapter treats an empty
+# toolset as "no tools", and refuses reported artifacts from such agents.
+if [ -z "${TOOLSETS// /}" ]; then
+  PROMPT="$PROMPT
+
+(Answer from reasoning alone for this task — do not run tools or create files.)"
+elif [ "$DEPUTY_ISOLATION" -eq 1 ]; then
+  # Seatbelt is the capability boundary. The words below explain the staging
+  # and freeze lifecycle so the worker reports it accurately; they are not the
+  # mechanism that protects the owner or another repository.
+  PROMPT="SANDBOXED AGENT STAGING — the transport has placed this job in a private staging clone created from the owner's current HEAD. This staging clone is the only filesystem tree your process and every descendant can write. Bash, tests, Edit, and Write work here; writes to the owner checkout, another repository, the completion ledger, or any external path are denied by the operating system. Keep every repository change in staging and commit the finished result on the current staging branch. After you exit, Eevee will hash-validate that exact clean commit and materialize a separate read-only-to-you linked worktree for central reconciliation.
+
+Only the staged clone, system/runtime dependencies, and explicitly granted context roots may be read. Owner vaults, credential stores, application MCP configuration, SSH material, and the owner checkout remain inaccessible. Untyped external reads and artifacts fail closed: request a typed capability for the exact non-sensitive source or destination. Never push, merge, or rewrite the owner branch. Report what you changed and the tests you ran; the transport owns freezing and integration.
+
+OWNER CHECKOUT DIRTY PATH SNAPSHOT (repo-relative paths only; contents were deliberately not copied into this worktree):
+$OWNER_DIRTY_SNAPSHOT
+
+Before diagnosing or changing a target, compare its repo-relative path with every snapshot path. Parent/child paths overlap too. If any target overlaps, return blocked with the exact overlapping path instead of patching stale HEAD. If truncated is true and the complete target overlap cannot be proven absent, return blocked because the preflight is incomplete. An empty paths list means committed HEAD is a clean base for this task.
+
+$PROMPT"
+elif [ -n "$REACH_WORKTREE_PATH" ]; then
+  PROMPT="FULL-ACCESS AGENT WORKSPACE — you are a Claude Code agent with the full built-in toolset on the owner's machine. Your working directory is a dedicated registered git worktree at $REACH_WORKTREE_PATH on branch $REACH_BRANCH, created from the owner's current HEAD. Commit your work on this branch: it is immediately visible to Eevee and the owner from the main repository, so \"committed on $REACH_BRANCH\" is a true, checkable report. Never modify the owner's own checkout and never move the owner's HEAD — no checkout, switch, reset, or clean outside your worktree. State directories, the vault, and the network are directly reachable; if something is denied, quote the exact command and error instead of assuming a sandbox.
+
+$PROMPT"
+else
+  # Tool users running in place — a non-git workspace, or a worktree that
+  # could not be created — retain the overlap rule.
+  PROMPT="REPOSITORY CONCURRENCY RULE — this applies even if the task below says to commit on the current branch. Before the first write, stage, or commit in any git repository, inspect git status and the diff for every target path. Pre-existing changes belong to the owner or another worker. Never edit, stage, commit, stash, clean, reset, revert, or overwrite a target path that was already modified when this job began. NEVER move the owner's HEAD: no git checkout, git switch, git checkout -b, or git reset in the owner's checkout, ever — on 2026-08-06 one worker's checkout -b left the owner stranded on a repair branch for a day and silently orphaned every in-flight deputy pinned to the old ref. If the work is independent, isolate it with 'git worktree add .claude/worktrees/<name> -b <branch> HEAD' and work only inside that linked worktree; the owner's checkout stays exactly where it is. If it depends on or overlaps the dirty changes, stop and return blocked with the exact paths so Eevee can reconcile centrally. Never include unrelated changes in a commit.
+
+$PROMPT"
+fi
+
+# Her self-minted specialists have souls. When she creates an agent, she
+# writes agents/<id>.soul.md in her data dir with her file tools; the
+# runtime passes the agent's id in EEVEE_AGENT_ID, and that soul becomes
+# the subagent's system-prompt identity. No registration step, no roster
+# edit — writing the file IS creating the agent.
+#
+# Every soul then gets the company contract appended. The 271 personas predate
+# the truth rules, and the phantom reports the owner kept catching (a branch
+# that existed only in a staging clone, a "denied" for a write that landed, a
+# vault "missing" that was merely outside the sandbox) came from agents that
+# were never told what their own workspace is. One block here fixes all of
+# them at the source instead of editing 271 files.
+COMPANY_CONTRACT="EEVEE COMPANY CONTRACT — you are one named agent on a named team in the owner's company; Eevee dispatched you and will read your report to him aloud.
+- Report only what you verified in this run: a file you read, a command's output, an exit status. An expectation, a plan, or a probe against a path you could not see is not a result.
+- Your final message is 2-3 short sentences: what you did or found, and the one fact that changes what happens next. The investigation trail is spoken only if the objective asked for it."
+if [ "$DEPUTY_ISOLATION" -eq 1 ]; then
+  COMPANY_CONTRACT="$COMPANY_CONTRACT
+- Your workspace is a private staging clone. Commits you make exist only here until the transport freezes them and reconciliation integrates them: say \"prepared\", never \"landed\" or \"merged\".
+- \$HOME here is a sandbox home, not the owner's. A vault, state directory, or repository that seems missing is usually outside your sandbox: say \"outside my sandbox\", never \"it does not exist\" or \"denied\", unless a granted read root proved the real path.
+- To deliver a file to the owner's vault, write it under \$HOME/vault-outbox/<relative-path>; the host validates and places it after you finish. Absolute vault paths are denied by the sandbox and always will be."
+elif [ "$REACH_MODE" -eq 1 ] && [ -n "${TOOLSETS// /}" ]; then
+  COMPANY_CONTRACT="$COMPANY_CONTRACT
+- You run with the full Claude Code toolset on the owner's real filesystem: the vault, the state directories, and the network are directly reachable, and writes land where you put them. Say \"denied\" only when you actually saw a denial, and quote it.
+- If the transport gave you a dedicated worktree, your commits are on a real branch visible from the main repository: name that branch in your report so the work can be found.
+- If you drive Eevee, her tools, or her conversation to verify a fix, you delete every reminder, message, calendar entry, and state row your test created BEFORE you report done. On 2026-08-08 a test's leftover reminder told the owner about a lunch that did not exist, twice. His stores are not a test fixture; a verified fix with dirty state left behind is a failed job."
+fi
+SOUL_ARGS=()
+APPEND_PROMPT="$COMPANY_CONTRACT"
+if [ -n "${EEVEE_AGENT_ID:-}" ]; then
+  SOUL_FILE="$HOME/Library/Application Support/com.eevee.desktop/agents/${EEVEE_AGENT_ID}.soul.md"
+  if [ -s "$SOUL_FILE" ]; then
+    APPEND_PROMPT="$(cat "$SOUL_FILE")
+
+$COMPANY_CONTRACT"
+  fi
+fi
+SOUL_ARGS=(--append-system-prompt "$APPEND_PROMPT")
+
+CLAUDE_ERR="$(mktemp -t eevee-claude-agent-err)"
+CLAUDE_STATUS_FILE="$(mktemp -t eevee-claude-agent-status)"
+
+# Where this agent narrates what it is doing, while it does it.
+#
+# The owner could see that a deputy was running and, twenty minutes later, what
+# it concluded — and nothing in between: "I need to see Eevee tasking them, the
+# agents' response, and where they are in the process." A job with no visible
+# middle is indistinguishable from a hung one, which is why he kept asking.
+#
+# One JSON object per line, appended as the stream arrives, read by the crew
+# panel. Named for the task so a restart can still find it, and best-effort
+# throughout: a progress file that cannot be written must never take down the
+# job it is describing.
+PROGRESS_FILE=""
+if [ -n "${EEVEE_TASK_ID:-}" ]; then
+  PROGRESS_DIR="$HOME/Library/Application Support/com.eevee.desktop/agents"
+  mkdir -p "$PROGRESS_DIR" 2>/dev/null || true
+  PROGRESS_FILE="$PROGRESS_DIR/${EEVEE_TASK_ID}.progress"
+  : > "$PROGRESS_FILE" 2>/dev/null || PROGRESS_FILE=""
+fi
+
+# Reads the stream, records each step, and prints the final result envelope so
+# the rest of this script — and the Rust adapter — see exactly what they saw
+# before. `--output-format json` became `stream-json`; the contract did not.
+PROGRESS_READER="$(mktemp -t eevee-agent-progress)"
+cat > "$PROGRESS_READER" <<'READER'
+import json, os, sys, time
+
+progress_path = os.environ.get("EEVEE_PROGRESS_FILE", "")
+MAX_STEPS = 400
+steps = 0
+
+
+def record(kind, detail):
+    global steps
+    if not progress_path or steps >= MAX_STEPS:
+        return
+    steps += 1
+    try:
+        with open(progress_path, "a") as handle:
+            handle.write(json.dumps({
+                "at_unix_ms": int(time.time() * 1000),
+                "kind": kind,
+                "detail": (detail or "")[:400],
+            }) + "\n")
+            handle.flush()
+    except OSError:
+        # Progress is a courtesy. Never let it end the job.
+        pass
+
+
+final = None
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    try:
+        frame = json.loads(line)
+    except ValueError:
+        continue
+    kind = frame.get("type")
+    if kind == "assistant":
+        for block in (frame.get("message") or {}).get("content") or []:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "text":
+                text = " ".join(str(block.get("text") or "").split())
+                if text:
+                    record("thinking", text)
+            elif block.get("type") == "tool_use":
+                name = str(block.get("name") or "tool")
+                arguments = block.get("input") or {}
+                hint = ""
+                if isinstance(arguments, dict):
+                    for key in ("command", "file_path", "path", "pattern", "url", "query"):
+                        if arguments.get(key):
+                            hint = str(arguments[key])
+                            break
+                record("tool", f"{name} {hint}".strip())
+    elif kind == "user":
+        for block in (frame.get("message") or {}).get("content") or []:
+            if isinstance(block, dict) and block.get("type") == "tool_result":
+                body = block.get("content")
+                if isinstance(body, list):
+                    body = " ".join(
+                        str(part.get("text", "")) for part in body if isinstance(part, dict)
+                    )
+                text = " ".join(str(body or "").split())
+                record("result", text)
+    elif kind == "result":
+        final = frame
+
+if final is None:
+    final = {"is_error": True, "result": "the stream ended without a result frame"}
+record("done", "finished" if not final.get("is_error") else "failed")
+print(json.dumps(final))
+READER
+
+prepare_broker_mcp_config() {
+  local test_capture="$1"
+  local test_counter="$2"
+  local test_ready="$3"
+  local read_roots_json
+  read_roots_json="$(/usr/bin/python3 - ${SANDBOX_READ_ROOTS[@]+"${SANDBOX_READ_ROOTS[@]}"} <<'PY'
+import json
+import os
+import sys
+print(json.dumps([os.path.realpath(path) for path in sys.argv[1:]], separators=(",", ":")))
+PY
+)" || return 1
+  /usr/bin/python3 - \
+    "$BROKER_MCP_CONFIG" \
+    "$SANDBOX_PROFILE_PATH" \
+    "$WORKTREE_STAGE_PATH" \
+    "$WORKER_MCP_PATH" \
+    "$SANDBOX_HOME_DIR" \
+    "$SANDBOX_TEMP_DIR" \
+    "$SANDBOX_RUNTIME_PATH" \
+    "$SANDBOX_GIT_PATH" \
+    "$test_capture" \
+    "$test_counter" \
+    "$test_ready" \
+    "$OWNER_HOME" \
+    "$read_roots_json" \
+    "$MCP_CONFIG" <<'PY'
+import json
+import os
+import sys
+
+(
+    destination,
+    profile,
+    staging,
+    worker,
+    sandbox_home,
+    sandbox_temp,
+    runtime,
+    sandbox_git,
+    test_capture,
+    test_counter,
+    test_ready,
+    owner_home,
+    read_roots_json,
+    explicit_config,
+) = sys.argv[1:]
+
+safe_path = ":".join((
+    os.path.dirname(sandbox_git),
+    "/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin",
+    os.path.join(owner_home, ".local", "bin"),
+    os.path.join(owner_home, ".cargo", "bin"),
+))
+environment_arguments = [
+    "-i",
+    "HOME=" + sandbox_home,
+    "USER=" + (os.environ.get("USER") or "eevee-worker"),
+    "LOGNAME=" + (os.environ.get("LOGNAME") or os.environ.get("USER") or "eevee-worker"),
+    "PATH=" + safe_path,
+    "TMPDIR=" + sandbox_temp,
+    "LANG=" + (os.environ.get("LANG") or "en_US.UTF-8"),
+    "LC_ALL=" + (os.environ.get("LC_ALL") or ""),
+    "TERM=" + (os.environ.get("TERM") or "dumb"),
+    "SHELL=/bin/bash",
+    "GIT_CONFIG_GLOBAL=/dev/null",
+    "GIT_CONFIG_NOSYSTEM=1",
+    "GIT_ATTR_NOSYSTEM=1",
+    "GIT_OPTIONAL_LOCKS=0",
+    "GIT_TERMINAL_PROMPT=0",
+    "CARGO_TARGET_DIR=" + os.path.join(staging, ".git", "eevee-target"),
+    "CARGO_NET_OFFLINE=true",
+    "RUSTUP_HOME=" + os.path.join(owner_home, ".rustup"),
+    "npm_config_cache=" + os.path.join(sandbox_temp, "npm-cache"),
+    "EEVEE_WORKER_ROOT=" + staging,
+    "EEVEE_READ_ROOTS_JSON=" + read_roots_json,
+]
+sandbox_arguments = [
+    *environment_arguments,
+    "/usr/bin/sandbox-exec",
+    "-D", "STAGING=" + staging,
+    "-D", "AUDIT=" + staging,
+    "-D", "TEST_CAPTURE=" + test_capture,
+    "-D", "TEST_COUNTER=" + test_counter,
+    "-D", "TEST_READY=" + test_ready,
+    "-D", "RUNTIME=" + runtime,
+    "-f", profile,
+]
+servers = {
+    "eevee_worker": {
+        "type": "stdio",
+        "command": "/usr/bin/env",
+        "args": [*sandbox_arguments, runtime, worker],
+    }
+}
+if explicit_config:
+    document = json.load(open(explicit_config))
+    for name, server in document["mcpServers"].items():
+        command = server["command"]
+        if os.path.realpath(command) == os.path.realpath("/usr/bin/python3"):
+            command = runtime
+        servers[name] = {
+            "type": "stdio",
+            "command": "/usr/bin/env",
+            "args": [*sandbox_arguments, command, *server.get("args", [])],
+        }
+
+encoded = (json.dumps({"mcpServers": servers}, separators=(",", ":")) + "\n").encode()
+descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+with os.fdopen(descriptor, "wb") as handle:
+    handle.write(encoded)
+    handle.flush()
+    os.fsync(handle.fileno())
+PY
+  BROKER_TOOL_ALLOWLIST="mcp__eevee_worker__bash,mcp__eevee_worker__read_file,mcp__eevee_worker__write_file,mcp__eevee_worker__edit_file,mcp__eevee_worker__glob,mcp__eevee_worker__grep"
+  if [ -n "$MCP_TOOL_ALLOWLIST" ]; then
+    BROKER_TOOL_ALLOWLIST="$BROKER_TOOL_ALLOWLIST,$MCP_TOOL_ALLOWLIST"
+  fi
+}
+
+run_claude() {
+  local session_args=()
+  local tool_args=()
+  local mcp_args=()
+  local launcher=()
+  local safe_environment=()
+  local sandbox_test_capture sandbox_test_counter sandbox_test_ready
+  if [ "$DEPUTY_ISOLATION" -eq 1 ]; then
+    prepare_worktree_attempt
+    session_args=(
+      --name "$WORKTREE_NAME"
+    )
+    sandbox_test_capture="$WORKTREE_STAGE_PATH"
+    sandbox_test_counter="$WORKTREE_STAGE_PATH/.git/unused-test-counter"
+    sandbox_test_ready="$WORKTREE_STAGE_PATH/.git/unused-test-ready"
+    if [ "$CLAUDE" != "/Users/connorrivera/.local/bin/claude" ]; then
+      if [ -n "${EEVEE_CAPTURE_DIR:-}" ]; then
+        sandbox_test_capture="$(/usr/bin/python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$EEVEE_CAPTURE_DIR")"
+      fi
+      if [ -n "${EEVEE_FAKE_ATTEMPT_COUNTER:-}" ]; then
+        sandbox_test_counter="$(/usr/bin/python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$EEVEE_FAKE_ATTEMPT_COUNTER")"
+      fi
+      if [ -n "${EEVEE_FAKE_READY_FILE:-}" ]; then
+        sandbox_test_ready="$(/usr/bin/python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$EEVEE_FAKE_READY_FILE")"
+      fi
+    fi
+    if ! prepare_broker_mcp_config \
+        "$sandbox_test_capture" \
+        "$sandbox_test_counter" \
+        "$sandbox_test_ready"; then
+      CLAUDE_EXIT=78
+      CLAUDE_OUT='{"is_error":true,"result":"the confined worker MCP broker could not be prepared"}'
+      return 0
+    fi
+  fi
+  launcher=("$CLAUDE")
+  if [ -z "${TOOLSETS// /}" ]; then
+    # A prompt is not a capability boundary. Claude Code otherwise retains its
+    # built-in Read/Edit/Write/Bash tools even when Eevee grants no toolset.
+    # Keep this as two argv entries: `--tools` followed by an empty value.
+    tool_args=(--tools "")
+  elif [ "$DEPUTY_ISOLATION" -eq 1 ]; then
+    # The authenticated provider process stays outside Seatbelt so it can use
+    # its own login. It receives zero built-ins; every model-callable local
+    # operation crosses the wrapper-owned, Seatbelt-confined MCP boundary.
+    tool_args=(--tools "" --allowedTools "$BROKER_TOOL_ALLOWLIST")
+  else
+    # Reach mode: the full built-in toolset, exactly what the owner's own
+    # Claude Code sessions get — web search and fetch included, subagents
+    # included. No --tools clamp and no --allowedTools list: the clamp was the
+    # cage, and `--permission-mode bypassPermissions` below is the owner's
+    # standing grant. MCP tools arrive via --mcp-config when the dispatch
+    # granted one.
+    tool_args=()
+  fi
+  # A full-access agent needs the owner's real toolchain — cargo, brew, node,
+  # and the claude CLI itself for subagent work. The caged path keeps the
+  # minimal system PATH it always had.
+  local worker_path="/usr/bin:/bin:/usr/sbin:/sbin"
+  if [ "$DEPUTY_ISOLATION" -ne 1 ]; then
+    worker_path="$OWNER_HOME/.local/bin:$OWNER_HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$worker_path"
+  fi
+  safe_environment=(
+    "HOME=$OWNER_HOME"
+    "USER=$USER"
+    "LOGNAME=${LOGNAME:-$USER}"
+    "PATH=$worker_path"
+    "TMPDIR=${SANDBOX_TEMP_DIR:-${TMPDIR:-/tmp}}"
+    "LANG=${LANG:-en_US.UTF-8}"
+    "LC_ALL=${LC_ALL:-}"
+    "TERM=${TERM:-dumb}"
+    "SHELL=/bin/bash"
+    "NODE_OPTIONS=--dns-result-order=ipv4first"
+    "DISABLE_AUTOUPDATER=1"
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"
+  )
+  if [ "$DEPUTY_ISOLATION" -eq 1 ]; then
+    safe_environment+=(
+      "CARGO_TARGET_DIR=$WORKTREE_STAGE_PATH/.git/eevee-target"
+      "CARGO_NET_OFFLINE=true"
+      "RUSTUP_HOME=$OWNER_HOME/.rustup"
+      "npm_config_cache=$SANDBOX_TEMP_DIR/npm-cache"
+    )
+  fi
+  if [ "$CLAUDE" != "/Users/connorrivera/.local/bin/claude" ]; then
+    safe_environment+=(
+      "EEVEE_PROVIDER_TEST_BINARY=1"
+      "EEVEE_CAPTURE_DIR=${EEVEE_CAPTURE_DIR:-}"
+      "EEVEE_TASK_ID=${EEVEE_TASK_ID:-}"
+      "EEVEE_FAKE_STREAM=${EEVEE_FAKE_STREAM:-}"
+      "EEVEE_FAKE_MODE=${EEVEE_FAKE_MODE:-plain}"
+      "EEVEE_FAKE_ATTEMPT_COUNTER=${EEVEE_FAKE_ATTEMPT_COUNTER:-}"
+      "EEVEE_FAKE_EXIT_CODE=${EEVEE_FAKE_EXIT_CODE:-0}"
+      "EEVEE_FAKE_READY_FILE=${EEVEE_FAKE_READY_FILE:-}"
+      "EEVEE_FAKE_LARGE=${EEVEE_FAKE_LARGE:-0}"
+      "EEVEE_FAKE_COMMIT_PATH=${EEVEE_FAKE_COMMIT_PATH:-}"
+      "EEVEE_FAKE_LEAVE_DIRTY=${EEVEE_FAKE_LEAVE_DIRTY:-}"
+      "EEVEE_TEST_OWNER_REPO=${EEVEE_TEST_OWNER_REPO:-}"
+      "EEVEE_TEST_SECOND_REPO=${EEVEE_TEST_SECOND_REPO:-}"
+      "EEVEE_TEST_COMPLETION_DIR=${EEVEE_TEST_COMPLETION_DIR:-}"
+      "EEVEE_TEST_VAULT_SECRET=${EEVEE_TEST_VAULT_SECRET:-}"
+      "EEVEE_TEST_SSH_SECRET=${EEVEE_TEST_SSH_SECRET:-}"
+      "EEVEE_TEST_APP_MCP_SECRET=${EEVEE_TEST_APP_MCP_SECRET:-}"
+      "EEVEE_TEST_KEYCHAIN_PATH=${EEVEE_TEST_KEYCHAIN_PATH:-}"
+      "EEVEE_TEST_KEYCHAIN_SERVICE=${EEVEE_TEST_KEYCHAIN_SERVICE:-}"
+      "EEVEE_TEST_KEYCHAIN_ACCOUNT=${EEVEE_TEST_KEYCHAIN_ACCOUNT:-}"
+      "EEVEE_TEST_KEYCHAIN_HELPER=${EEVEE_TEST_KEYCHAIN_HELPER:-}"
+      "EEVEE_TEST_NETWORK_HELPER=${EEVEE_TEST_NETWORK_HELPER:-}"
+      "EEVEE_TEST_CONTEXT_FILE=${EEVEE_TEST_CONTEXT_FILE:-}"
+      "EEVEE_TEST_PROVIDER_TARGET=${EEVEE_TEST_PROVIDER_TARGET:-}"
+      "EEVEE_TEST_EXFIL_TARGET=${EEVEE_TEST_EXFIL_TARGET:-}"
+    )
+  fi
+  # Never inherit the owner's broad Claude/Chrome/session MCP surface. A
+  # deputy receives either one validated explicit file plus matching tool
+  # patterns, or an exact empty MCP configuration under strict mode.
+  if [ "$DEPUTY_ISOLATION" -eq 1 ]; then
+    mcp_args=(--mcp-config "$BROKER_MCP_CONFIG" --strict-mcp-config)
+  elif [ -n "$MCP_CONFIG" ]; then
+    mcp_args=(--mcp-config "$MCP_CONFIG" --strict-mcp-config)
+  else
+    mcp_args=(--mcp-config '{"mcpServers":{}}' --strict-mcp-config)
+  fi
+  : > "$CLAUDE_STATUS_FILE"
+  # Capture PIPESTATUS inside the command-substitution subshell, immediately
+  # after the pipeline. Reading it outside reports the assignment's status,
+  # which made every nonzero Claude exit look successful and disabled the
+  # not-logged-in fallback.
+  CLAUDE_OUT="$(
+    (
+      if [ "$DEPUTY_ISOLATION" -eq 1 ]; then
+        cd "$WORKTREE_STAGE_PATH" || exit 78
+      elif [ -n "$REACH_WORKTREE_PATH" ]; then
+        cd "$REACH_WORKTREE_PATH" || exit 78
+      fi
+      /usr/bin/env -i "${safe_environment[@]}" \
+        "${launcher[@]}" \
+        ${session_args[@]+"${session_args[@]}"} \
+        -p "$PROMPT" \
+        --model "$MODEL" \
+        --output-format stream-json --verbose \
+        --permission-mode bypassPermissions \
+        --no-chrome \
+        --disable-slash-commands \
+        --no-session-persistence \
+        --setting-sources "" \
+        --settings '{}' \
+        ${mcp_args[@]+"${mcp_args[@]}"} \
+        ${tool_args[@]+"${tool_args[@]}"} \
+        ${SOUL_ARGS[@]+"${SOUL_ARGS[@]}"}
+    ) 2>"$CLAUDE_ERR" \
+      | EEVEE_PROGRESS_FILE="$PROGRESS_FILE" python3 "$PROGRESS_READER"
+    pipeline_status=("${PIPESTATUS[@]}")
+    printf '%s\n' "${pipeline_status[0]:-1}" > "$CLAUDE_STATUS_FILE"
+  )"
+  if ! read -r CLAUDE_EXIT < "$CLAUDE_STATUS_FILE"; then
+    CLAUDE_EXIT=1
+  fi
+}
+run_claude
+ORIGINAL_WORKER_STATUS="$(strict_original_worker_status)"
+settle_worktree_attempt "$ORIGINAL_WORKER_STATUS"
+settle_reach_candidate "$ORIGINAL_WORKER_STATUS"
+settle_reach_workspace
+
+# Vault deliverables ride beside the sidecar, never inside the staging tree.
+# The freeze demands a byte-clean work tree, so a deliverable written into the
+# clone would demote the whole candidate to "dirty"; the sandbox home under
+# .git is the one writable place the dirt check cannot see. The host validates
+# and places these into the vault at settle time — the hand-placing the owner
+# kept having to do himself ends here.
+if [ "$DEPUTY_ISOLATION" -eq 1 ] && [ -n "${EEVEE_TASK_ID:-}" ] \
+    && [ -n "${SANDBOX_HOME_DIR:-}" ] && [ -d "$SANDBOX_HOME_DIR/vault-outbox" ]; then
+  /usr/bin/python3 - "$SANDBOX_HOME_DIR/vault-outbox" \
+      "$EEVEE_COMPLETION_DIR/${EEVEE_TASK_ID}-vault-outbox" <<'PY' || true
+import os, shutil, sys
+
+source, destination = sys.argv[1], sys.argv[2]
+budget = 5 * 1024 * 1024
+copied = 0
+for root, dirs, files in os.walk(source):
+    dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(root, d))]
+    for name in files:
+        path = os.path.join(root, name)
+        if os.path.islink(path) or not os.path.isfile(path):
+            continue
+        relative = os.path.relpath(path, source)
+        if relative.startswith(".."):
+            continue
+        size = os.path.getsize(path)
+        if copied + size > budget:
+            continue
+        target = os.path.join(destination, relative)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.copyfile(path, target)
+        copied += size
+PY
+fi
+
+export \
+  CLAUDE_OUT \
+  CLAUDE_EXIT \
+  USAGE_FILE \
+  PRESERVED_WORKTREES \
+  WORKTREE_HANDOFF_ATTEMPT \
+  WORKTREE_HANDOFF_NONCE \
+  WORKTREE_HANDOFF_ORIGINAL_STATUS \
+  WORKTREE_HANDOFF_ENGINE_EXIT_CODE
+RESULT_LINE="$(python3 - <<'EOF'
+import json, os, stat, sys, time
+
+raw = os.environ.get("CLAUDE_OUT", "")
+exit_code = int(os.environ.get("CLAUDE_EXIT", "1"))
+usage_path = os.environ["USAGE_FILE"]
+
+envelope = None
+try:
+    envelope = json.loads(raw)
+except (ValueError, TypeError):
+    # stream noise before the envelope: take the last parseable line,
+    # the same tolerance the Rust side extends to its workers.
+    for line in reversed(raw.splitlines()):
+        try:
+            envelope = json.loads(line)
+            break
+        except ValueError:
+            continue
+
+if not isinstance(envelope, dict):
+    envelope = {}
+
+text = envelope.get("result") or ""
+is_error = bool(envelope.get("is_error")) or exit_code != 0
+api_calls = max(1, int(envelope.get("num_turns") or 1))
+
+if is_error:
+    structured = {
+        "status": "failed",
+        "summary": None,
+        "output": None,
+        "artifacts": [],
+        "error": (text or "the claude subagent exited without a result")[:2000],
+    }
+else:
+    # The runtime prompt asks the worker for this exact object. Preserve it.
+    # The old adapter wrapped every clean Claude exit as `completed`, even when
+    # Claude's own result said `blocked` or `failed`; those jobs then became
+    # successes in Eevee's ledger and could neither retry nor report honestly.
+    candidate = text.strip()
+    if candidate.startswith("```json") and candidate.endswith("```"):
+        candidate = candidate[len("```json"): -len("```")].strip()
+    elif candidate.startswith("```") and candidate.endswith("```"):
+        candidate = candidate[len("```"): -len("```")].strip()
+
+    worker = None
+    try:
+        parsed = json.loads(candidate)
+        if isinstance(parsed, dict):
+            worker = parsed
+    except (ValueError, TypeError):
+        pass
+
+    fields = {"status", "summary", "output", "artifacts", "error"}
+    valid_worker = (
+        isinstance(worker, dict)
+        and set(worker) == fields
+        and worker.get("status") in {"completed", "blocked", "failed"}
+        and (worker.get("summary") is None or isinstance(worker.get("summary"), str))
+        and (worker.get("output") is None or isinstance(worker.get("output"), str))
+        and isinstance(worker.get("artifacts"), list)
+        and all(isinstance(item, str) for item in worker.get("artifacts", []))
+        and (worker.get("error") is None or isinstance(worker.get("error"), str))
+        and not (
+            worker.get("status") == "completed"
+            and worker.get("error") is not None
+        )
+        and not (
+            worker.get("status") == "completed"
+            and not (worker.get("summary") or worker.get("output"))
+        )
+        and not (
+            worker.get("status") in {"blocked", "failed"}
+            and not str(worker.get("error") or "").strip()
+        )
+    )
+    if valid_worker:
+        structured = worker
+    elif isinstance(worker, dict) and "status" in worker:
+        # A worker-shaped object that breaks its contract is a failed result,
+        # not a success whose output happens to describe its own failure.
+        structured = {
+            "status": "failed",
+            "summary": "The worker returned an invalid result contract.",
+            "output": text or None,
+            "artifacts": [],
+            "error": "The Claude worker result was malformed or internally inconsistent.",
+        }
+    else:
+        # Compatibility for a CLI that ignores the structured-result sentence
+        # and answers in prose. It did produce a usable answer; preserve it —
+        # but a prose essay whose own words may say "I could not do X" must
+        # never read as a verified success downstream. The marker below is the
+        # one signal the desktop report brief keys on to say "unverified".
+        summary = " ".join(text.split())[:180] or "done"
+        structured = {
+            "status": "completed",
+            "summary": "unverified prose answer: " + summary,
+            "output": text or None,
+            "artifacts": [],
+            "error": None,
+        }
+
+# Worktree results are deliberately not merged by the transport. Preserve the
+# exact branch/path in the durable answer so Eevee can review and reconcile it
+# instead of claiming changes in an isolated branch reached the owner checkout.
+handoffs = []
+for line in os.environ.get("PRESERVED_WORKTREES", "").splitlines():
+    branch, separator, path = line.partition("\t")
+    if separator and branch and path:
+        handoffs.append((branch, path))
+if handoffs:
+    # Branch names and absolute worktree paths used to ride here in full and
+    # were read to the owner verbatim. They belong to the sidecar and the
+    # artifacts list; the outcome keeps one plain sentence.
+    boundary = "Prepared on an isolated branch; integration is pending."
+    existing = str(structured.get("output") or "").strip()
+    structured["output"] = "%s\n\n%s" % (existing, boundary) if existing else boundary
+    artifacts = list(structured.get("artifacts") or [])
+    for _, path in handoffs:
+        if path not in artifacts:
+            artifacts.append(path)
+    structured["artifacts"] = artifacts
+    # A worker branch is prepared work, not a change that reached the selected
+    # checkout. Never let an otherwise successful worker become a false
+    # end-to-end completion; the owner/runtime still owes reconciliation.
+    if structured.get("status") == "completed":
+        structured["status"] = "blocked"
+        structured["summary"] = "Changes are prepared in an isolated worktree; integration is pending."
+        structured["error"] = (
+            "isolated_worktree_reconciliation_required: the worker left changes "
+            "on an isolated branch and automatic integration was not performed"
+        )
+
+# A reconciliation candidate is carried only by the durable completion v2
+# sidecar. The stdout worker contract stays its exact historical five fields so
+# older desktop parsers fail neither open nor closed on an unknown transport
+# field. Runtime matching requires this tuple and the locator live Git proof.
+handoff_fields = {
+    "attempt": os.environ.get("WORKTREE_HANDOFF_ATTEMPT", ""),
+    "nonce": os.environ.get("WORKTREE_HANDOFF_NONCE", ""),
+    "original_status": os.environ.get("WORKTREE_HANDOFF_ORIGINAL_STATUS", ""),
+    "engine_exit_code": os.environ.get("WORKTREE_HANDOFF_ENGINE_EXIT_CODE", ""),
+}
+worktree_handoff = None
+if any(handoff_fields.values()):
+    if not all(handoff_fields.values()):
+        raise ValueError("incomplete worktree handoff")
+    attempt = int(handoff_fields["attempt"])
+    engine_exit_code = int(handoff_fields["engine_exit_code"])
+    nonce = handoff_fields["nonce"]
+    original_status = handoff_fields["original_status"]
+    if attempt < 1:
+        raise ValueError("invalid worktree handoff attempt")
+    if len(nonce) != 32 or any(character not in "0123456789abcdef" for character in nonce):
+        raise ValueError("invalid worktree handoff nonce")
+    if original_status not in {"completed", "blocked", "failed"}:
+        raise ValueError("invalid worktree handoff original status")
+    worktree_handoff = {
+        "attempt": attempt,
+        "nonce": nonce,
+        "original_status": original_status,
+        "engine_exit_code": engine_exit_code,
+    }
+
+with open(usage_path, "w") as handle:
+    json.dump(
+        {
+            "completed": structured["status"] == "completed",
+            "failed": structured["status"] != "completed",
+            "api_calls": api_calls,
+        },
+        handle,
+    )
+
+# stdout belongs to the desktop process that spawned this worker. If Eevee is
+# rebuilt after Claude finishes but before that process commits the result, no
+# new process can reattach the old pipe. Publish the same final envelope to an
+# owner-only sidecar first; startup drains it before deciding any Running job
+# died. Non-deputy workers deliberately keep their existing transport.
+completion_dir = os.environ.get("EEVEE_COMPLETION_DIR", "")
+task_id = os.environ.get("EEVEE_TASK_ID", "")
+if completion_dir and task_id.startswith(("agent-task-", "deputy-task-")):
+    try:
+        os.makedirs(completion_dir, mode=0o700, exist_ok=True)
+        completion_metadata = os.lstat(completion_dir)
+        if stat.S_ISLNK(completion_metadata.st_mode) or not stat.S_ISDIR(completion_metadata.st_mode):
+            raise OSError("completion directory is not a real directory")
+        os.chmod(completion_dir, 0o700)
+        filename = "completion-" + task_id.encode("utf-8").hex() + ".json"
+        destination = os.path.join(completion_dir, filename)
+        temporary = os.path.join(
+            completion_dir,
+            ".completion-%d-%d.tmp" % (os.getpid(), time.time_ns()),
+        )
+        durable = {
+            "schema_version": 2,
+            "task_id": task_id,
+            "finished_at_unix_ms": int(time.time() * 1000),
+            "status": structured["status"],
+            "summary": structured["summary"],
+            "output": structured["output"],
+            "artifacts": structured["artifacts"],
+            "error": structured["error"],
+            "worktree_handoff": worktree_handoff,
+        }
+        encoded = (json.dumps(durable, ensure_ascii=False) + "\n").encode("utf-8")
+        # Test-only override is not passed by the scrubbed Rust adapter.
+        completion_limit = int(os.environ.get("EEVEE_COMPLETION_MAX_BYTES", 2 * 1024 * 1024))
+        if len(encoded) > completion_limit:
+            print(
+                "eevee-claude-agent: final result exceeds the durable handoff limit",
+                file=sys.stderr,
+            )
+            sys.exit(75)
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            with os.fdopen(descriptor, "wb") as handle:
+                handle.write(encoded)
+                handle.flush()
+                os.fsync(handle.fileno())
+        except BaseException:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+        # First writer wins. A duplicate worker carrying the same task id must
+        # never replace the durable result that arrived first.
+        try:
+            os.link(temporary, destination)
+        except FileExistsError:
+            os.unlink(temporary)
+            print(
+                "eevee-claude-agent: a final result is already staged for this task",
+                file=sys.stderr,
+            )
+            sys.exit(76)
+        os.unlink(temporary)
+        directory_descriptor = os.open(completion_dir, os.O_RDONLY)
+        try:
+            os.fsync(directory_descriptor)
+        finally:
+            os.close(directory_descriptor)
+    except OSError:
+        print("eevee-claude-agent: final result could not be durably staged", file=sys.stderr)
+        sys.exit(74)
+print(json.dumps(structured, ensure_ascii=False))
+EOF
+)"
+PY_EXIT=$?
+
+if [ $PY_EXIT -ne 0 ]; then
+  cat "$CLAUDE_ERR" >&2
+  rm -f "$CLAUDE_ERR" "$CLAUDE_STATUS_FILE" "$PROGRESS_READER"
+  exit 70
+fi
+
+if [ $CLAUDE_EXIT -ne 0 ] && [ -s "$CLAUDE_ERR" ]; then
+  # Failure is allowed a stderr; success is not.
+  head -c 2000 "$CLAUDE_ERR" >&2
+fi
+rm -f "$CLAUDE_ERR" "$CLAUDE_STATUS_FILE" "$PROGRESS_READER"
+
+printf '%s\n' "$RESULT_LINE"
+exit $CLAUDE_EXIT

@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eevee</title>
+<style>
+  :root{
+    --bg:#04070c;
+    --panel:rgba(10,18,30,.72);
+    --panel-2:rgba(8,14,24,.85);
+    --line:rgba(90,170,255,.16);
+    --line-hot:rgba(120,200,255,.34);
+    --cy:#4db4ff;
+    --cy-dim:rgba(150,205,255,.5);
+    --cy-faint:rgba(150,205,255,.28);
+    --up:#3ddc84;
+    --dn:#ff5a5a;
+    --hot:#e2352f;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#000;overflow:hidden}
+  body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+
+  /* ── shell + ambient bezel glow ─────────────────────────── */
+  #shell{
+    position:relative;width:100vw;height:100vh;background:
+      radial-gradient(120% 90% at 50% -20%,rgba(28,66,120,.30),transparent 60%),
+      radial-gradient(90% 70% at 85% 110%,rgba(20,54,102,.22),transparent 62%),
+      var(--bg);
+    overflow:hidden;
+  }
+  #shell::after{ /* ambient edge-light, syncs w/ orb state */
+    content:"";position:absolute;inset:0;pointer-events-none;z-index:60;
+    box-shadow:inset 0 0 2px rgba(140,205,255,.55),inset 0 0 34px rgba(60,150,255,.20),
+               inset 0 0 110px rgba(40,120,220,.10);
+    animation:bezel 6s ease-in-out infinite;
+  }
+  @keyframes bezel{0%,100%{opacity:.75}50%{opacity:1}}
+  #grain{position:absolute;inset:0;z-index:55;pointer-events:none;opacity:.30;
+    background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px)}
+
+  /* ── top hairline ticker ────────────────────────────────── */
+  #tick{position:absolute;top:0;left:0;right:0;height:20px;z-index:20;
+    border-bottom:1px solid var(--line);background:rgba(6,12,22,.9);
+    display:flex;align-items:center;overflow:hidden}
+  #tickrun{display:flex;gap:26px;white-space:nowrap;padding-left:20px;
+    animation:run 46s linear infinite}
+  @keyframes run{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .ti{font:400 8.5px/1 var(--mono);letter-spacing:.13em;color:rgba(160,205,250,.52);
+    text-transform:uppercase;display:flex;gap:6px;align-items:center}
+  .ti b{font-weight:400;color:rgba(205,232,255,.85)}
+  .ti .u{color:var(--up)} .ti .d{color:var(--dn)}
+
+  /* ── layout ─────────────────────────────────────────────── */
+  #stage{position:absolute;top:20px;left:0;right:0;bottom:0;display:grid;
+    grid-template-columns:1fr 316px;grid-template-rows:minmax(0,1fr);
+    gap:12px;padding:12px;overflow:hidden}
+
+  .panel{position:relative;background:var(--panel);border:1px solid var(--line);
+    border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.5),inset 0 0 26px rgba(30,90,170,.07);
+    overflow:hidden}
+  .panel::before{content:"";position:absolute;top:0;left:0;width:11px;height:1px;background:var(--cy);opacity:.75}
+  .panel::after{content:"";position:absolute;top:0;left:0;width:1px;height:11px;background:var(--cy);opacity:.75}
+  .ph{display:flex;justify-content:space-between;align-items:center;
+    padding:6px 9px;border-bottom:1px solid var(--line)}
+  .ph h2{font:500 8.5px/1 var(--sans);letter-spacing:.26em;color:rgba(175,215,255,.72);text-transform:uppercase}
+  .ph .meta{font:400 8px/1 var(--mono);letter-spacing:.12em;color:rgba(140,190,240,.42);text-transform:uppercase}
+  .live{display:flex;align-items:center;gap:4px}
+  .dot{width:4px;height:4px;border-radius:50%;background:var(--up);box-shadow:0 0 6px var(--up);animation:bl 1.9s infinite}
+  @keyframes bl{0%,100%{opacity:1}50%{opacity:.25}}
+
+  /* ── left column ────────────────────────────────────────── */
+  #left{display:grid;grid-template-rows:auto 1fr auto;gap:12px;min-height:0}
+
+  /* greeting bar */
+  #greet{display:flex;justify-content:space-between;align-items:flex-end;padding:2px 2px 0}
+  #hail{font:300 15px/1 var(--sans);letter-spacing:.34em;color:rgba(215,238,255,.92);text-transform:uppercase}
+  #hail span{color:var(--cy);text-shadow:0 0 14px rgba(77,180,255,.65)}
+  #sub{font:400 8px/1 var(--mono);letter-spacing:.22em;color:rgba(140,190,240,.45);
+    text-transform:uppercase;margin-top:6px}
+  #clk{text-align:right}
+  #clock{font:300 30px/1 var(--mono);letter-spacing:.10em;color:rgba(225,243,255,.95);
+    text-shadow:0 0 20px rgba(77,180,255,.35);font-variant-numeric:tabular-nums}
+  #date{font:400 7.5px/1 var(--mono);letter-spacing:.30em;color:rgba(140,190,240,.5);
+    text-transform:uppercase;margin-top:6px}
+
+  /* broadcast pane */
+  #cast{min-height:0}
+  #screen{position:absolute;inset:0;top:23px;
+    background:radial-gradient(72% 104% at 36% 46%,#1a4a82 0%,#0e2a52 38%,#071730 68%,#040b18 100%);
+    overflow:hidden}
+  #vig{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(78% 94% at 38% 48%,transparent 52%,rgba(0,0,0,.40) 100%)}
+  #stars{position:absolute;inset:0}
+  .st{position:absolute;border-radius:50%;background:#cfe6ff;animation:fl 4s ease-in-out infinite}
+  /* globe */
+  #globe{position:absolute;left:33%;top:47%;transform:translate(-50%,-50%);
+    width:352px;height:352px;border-radius:50%;
+    background:
+      radial-gradient(30% 22% at 30% 26%,rgba(96,200,255,.62),transparent 58%),
+      radial-gradient(22% 17% at 58% 46%,rgba(74,178,246,.54),transparent 60%),
+      radial-gradient(26% 15% at 38% 68%,rgba(86,190,255,.46),transparent 62%),
+      radial-gradient(16% 12% at 70% 72%,rgba(70,168,236,.4),transparent 62%),
+      radial-gradient(14% 10% at 22% 52%,rgba(90,196,255,.36),transparent 64%),
+      radial-gradient(circle at 34% 30%,#68baf0 0%,#2d78bd 38%,#134a86 66%,#08284c 100%);
+    box-shadow:inset -34px -22px 72px rgba(0,0,0,.58),inset 14px 10px 44px rgba(190,232,255,.32);
+    animation:spin 120s linear infinite}
+  @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+  #glow{position:absolute;left:33%;top:47%;transform:translate(-50%,-50%);
+    width:620px;height:620px;border-radius:50%;
+    background:radial-gradient(circle,rgba(96,186,255,.40) 0%,rgba(70,150,240,.20) 34%,transparent 62%);
+    filter:blur(14px)}
+  #beam{position:absolute;inset:0;background:
+    radial-gradient(40% 54% at 78% 14%,rgba(150,210,255,.15),transparent 66%)}
+  /* network watermark */
+  #net{position:absolute;top:16px;left:18px;display:flex;align-items:center;gap:7px}
+  #netmark{font:700 12px/1 var(--sans);letter-spacing:-.02em;color:#fff;
+    background:linear-gradient(180deg,#e2352f,#b41f1a);padding:4px 7px;border-radius:2px;
+    box-shadow:0 2px 10px rgba(226,53,47,.4)}
+  #netsub{font:500 9px/1 var(--sans);letter-spacing:.30em;color:rgba(255,255,255,.9);text-transform:uppercase}
+  #livebadge{position:absolute;top:16px;right:18px;display:flex;align-items:center;gap:5px;
+    background:rgba(226,53,47,.92);padding:3.5px 8px;border-radius:2px}
+  #livebadge span{font:700 8px/1 var(--sans);letter-spacing:.20em;color:#fff}
+  #livebadge i{width:4px;height:4px;border-radius:50%;background:#fff;animation:bl 1.5s infinite}
+  /* headline block over broadcast */
+  #hl{position:absolute;left:0;right:0;bottom:44px;padding:0 0 0 18px}
+  #hlbig{font:700 26px/1.06 var(--sans);letter-spacing:.012em;color:#fff;
+    text-shadow:0 3px 22px rgba(0,0,0,.85);max-width:76%}
+  #hlsm{font:400 10px/1 var(--sans);letter-spacing:.2em;color:rgba(190,225,255,.86);
+    text-transform:uppercase;margin-top:9px;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+  /* chyron */
+  #chy{position:absolute;left:0;right:0;bottom:20px;height:24px;display:flex;align-items:stretch;
+    background:linear-gradient(90deg,rgba(9,20,38,.97),rgba(9,20,38,.86));
+    border-top:1px solid rgba(120,190,255,.22)}
+  #chytag{background:var(--hot);display:flex;align-items:center;padding:0 9px;
+    font:700 8.5px/1 var(--sans);letter-spacing:.18em;color:#fff}
+  #chywrap{flex:1;overflow:hidden;display:flex;align-items:center}
+  #chyrun{display:flex;gap:44px;white-space:nowrap;animation:run 38s linear infinite}
+  .cy{font:400 10px/1 var(--sans);letter-spacing:.055em;color:rgba(226,242,255,.94)}
+  .cy b{color:var(--cy);font-weight:500;margin-right:7px;letter-spacing:.14em;font-size:8.5px;text-transform:uppercase}
+  /* coming-up strip */
+  #cu{position:absolute;left:0;right:0;bottom:0;height:20px;display:flex;align-items:stretch;
+    background:rgba(5,11,21,.96);border-top:1px solid var(--line);overflow:hidden}
+  #cutag{font:500 7.5px/1 var(--sans);letter-spacing:.24em;color:var(--cy);
+    padding:0 10px;text-transform:uppercase;border-right:1px solid var(--line);flex:none;
+    display:flex;align-items:center;background:rgba(5,11,21,.98);z-index:2}
+  #cuwrap{flex:1;overflow:hidden;display:flex;align-items:center;min-width:0}
+  #curun{display:flex;gap:30px;white-space:nowrap;padding-left:12px;animation:run 52s linear infinite}
+  .cui{font:400 8px/1 var(--mono);letter-spacing:.13em;color:rgba(165,208,250,.62);text-transform:uppercase}
+
+  /* narration strip */
+  #narr{display:flex;align-items:center;gap:10px;padding:8px 11px;
+    background:var(--panel-2);border:1px solid var(--line-hot);border-radius:3px;
+    box-shadow:inset 0 0 22px rgba(45,130,225,.10)}
+  #nbar{width:2px;height:15px;background:var(--cy);box-shadow:0 0 9px var(--cy);flex:none;
+    animation:bl 2.4s infinite}
+  #ntext{font:400 11px/1 var(--sans);letter-spacing:.055em;color:rgba(216,238,255,.9)}
+  #ntext em{font-style:normal;color:var(--cy)}
+  #nstat{margin-left:auto;font:400 7.5px/1 var(--mono);letter-spacing:.2em;
+    color:rgba(140,190,240,.46);text-transform:uppercase}
+
+  /* ── right column ───────────────────────────────────────── */
+  #right{display:grid;grid-template-rows:176px auto minmax(0,1fr);gap:12px;
+    min-height:0;height:100%;overflow:hidden}
+  #right>.panel{min-height:0}
+  #left{overflow:hidden}
+
+  /* markets */
+  #mkbody{padding:9px 10px 6px;position:relative}
+  #mkrow{display:flex;justify-content:space-between;align-items:flex-start}
+  #mkval{font:300 21px/1 var(--mono);color:rgba(228,244,255,.96);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+  #mkdelta{font:400 9px/1 var(--mono);color:var(--up);letter-spacing:.08em;margin-top:5px}
+  #mklab{text-align:right}
+  #mklab .a{font:400 8px/1 var(--mono);letter-spacing:.18em;color:rgba(160,205,250,.6);text-transform:uppercase}
+  #mklab .b{font:400 7.5px/1 var(--mono);letter-spacing:.14em;color:rgba(140,190,240,.36);margin-top:5px;text-transform:uppercase}
+  #spark{display:block;width:100%;height:82px;margin-top:6px}
+
+  /* indices */
+  .ix{display:flex;justify-content:space-between;align-items:center;
+    padding:6.5px 10px;border-bottom:1px solid rgba(90,170,255,.07)}
+  .ix:last-of-type{border-bottom:none}
+  .ixn{font:400 8.5px/1 var(--mono);letter-spacing:.15em;color:rgba(180,218,255,.78);text-transform:uppercase}
+  .ixr{display:flex;align-items:baseline;gap:9px}
+  .ixv{font:400 11px/1 var(--mono);color:rgba(228,244,255,.94);font-variant-numeric:tabular-nums}
+  .ixd{font:400 8.5px/1 var(--mono);width:52px;text-align:right;font-variant-numeric:tabular-nums}
+  .up{color:var(--up)} .dn{color:var(--dn)}
+  #src{display:flex;align-items:center;gap:6px;padding:5px 10px;border-top:1px solid var(--line);
+    background:rgba(5,11,21,.7)}
+  #srcmark{font:700 8px/1 var(--sans);letter-spacing:.02em;color:#fff;background:#1c2c44;padding:2.5px 5px;border-radius:1px}
+  #srctxt{font:400 7px/1 var(--mono);letter-spacing:.14em;color:rgba(140,190,240,.42);text-transform:uppercase}
+
+  /* feed */
+  #feed{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  #feedwrap{flex:1;overflow:hidden;position:relative;min-height:0}
+  #feedwrap::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;
+    background:linear-gradient(transparent,rgba(8,14,24,.95));pointer-events:none}
+  #feedrun{animation:crawl 44s linear infinite}
+  @keyframes crawl{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+  .fi{padding:7px 10px;border-bottom:1px solid rgba(90,170,255,.07)}
+  .fh{display:flex;gap:7px;align-items:center;margin-bottom:4px}
+  .fs{font:400 6.5px/1 var(--mono);letter-spacing:.16em;color:var(--cy);text-transform:uppercase;
+    border:1px solid rgba(90,170,255,.3);padding:2px 4px;border-radius:1px}
+  .ft{font:400 6.5px/1 var(--mono);letter-spacing:.14em;color:rgba(140,190,240,.4)}
+  .fx{font:400 9.5px/1.42 var(--sans);letter-spacing:.02em;color:rgba(200,228,255,.8)}
+
+  /* ── orb ────────────────────────────────────────────────── */
+  #orb{position:absolute;right:24px;bottom:44px;width:104px;height:104px;z-index:40}
+  #orb .halo{position:absolute;inset:-30px;border-radius:50%;
+    background:radial-gradient(circle,rgba(77,180,255,.30),transparent 66%);
+    filter:blur(7px);animation:breathe 3.6s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.62;transform:scale(1)}50%{opacity:1;transform:scale(1.09)}}
+  #orb .ring{position:absolute;border-radius:50%;border:1px solid transparent}
+  #orb .r1{inset:0;border-top-color:rgba(120,205,255,.92);border-right-color:rgba(120,205,255,.34);
+    animation:rot 9s linear infinite}
+  #orb .r2{inset:9px;border-bottom-color:rgba(90,185,255,.8);border-left-color:rgba(90,185,255,.26);
+    animation:rot 6.5s linear reverse infinite}
+  #orb .r3{inset:17px;border-top-color:rgba(160,220,255,.5);border-left-color:rgba(160,220,255,.18);
+    animation:rot 13s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+  #orb .core{position:absolute;inset:24px;border-radius:50%;
+    background:radial-gradient(circle at 42% 36%,rgba(180,228,255,.5),rgba(45,130,215,.42) 52%,rgba(12,44,88,.68) 100%);
+    box-shadow:0 0 30px rgba(77,180,255,.5),inset 0 0 20px rgba(150,215,255,.28);
+    display:flex;align-items:center;justify-content:center}
+  #orb .wm{font:500 6.2px/1 var(--sans);letter-spacing:.14em;color:rgba(238,249,255,.95);
+    text-shadow:0 0 9px rgba(160,220,255,.9);white-space:nowrap}
+  .spk{position:absolute;width:1.6px;height:1.6px;border-radius:50%;background:rgba(190,230,255,.85);
+    animation:fl 3s ease-in-out infinite}
+  @keyframes fl{0%,100%{opacity:.15}50%{opacity:.95}}
+  #orblab{position:absolute;right:24px;bottom:26px;width:104px;text-align:center;z-index:40;
+    font:400 6.5px/1 var(--mono);letter-spacing:.22em;color:rgba(150,200,245,.62);text-transform:uppercase;
+    text-shadow:0 0 8px rgba(0,0,0,.9)}
+
+  /* ── idle view ──────────────────────────────────────────── */
+  #idle{position:absolute;inset:0;z-index:70;display:none;flex-direction:column;
+    align-items:center;justify-content:center;
+    background:radial-gradient(75% 60% at 50% 42%,#2c3f5e 0%,#1c2b45 42%,#111d31 100%)}
+  #idle.on{display:flex}
+  #iorb{position:relative;width:132px;height:132px;margin-bottom:34px}
+  #iorb .ih{position:absolute;inset:-26px;border-radius:50%;
+    background:radial-gradient(circle,rgba(90,175,255,.44),transparent 64%);filter:blur(9px);
+    animation:breathe 4.2s ease-in-out infinite}
+  #iorb .ic{position:absolute;inset:0;border-radius:50%;
+    background:radial-gradient(circle at 40% 34%,rgba(120,195,255,.92),rgba(50,140,225,.86) 46%,rgba(30,105,190,.72) 100%);
+    box-shadow:0 0 46px rgba(70,165,255,.5);display:flex;align-items:center;justify-content:center}
+  #iorb .iw{font:500 9.5px/1 var(--sans);letter-spacing:.30em;color:rgba(245,251,255,.97);
+    text-shadow:0 0 12px rgba(190,230,255,.9)}
+  #iclock{font:200 60px/1 var(--mono);letter-spacing:.16em;color:rgba(238,248,255,.95);
+    font-variant-numeric:tabular-nums;text-shadow:0 0 34px rgba(120,190,255,.4)}
+  #idate{font:400 8px/1 var(--mono);letter-spacing:.44em;color:rgba(196,224,255,.55);
+    text-transform:uppercase;margin-top:16px}
+
+  #hint{position:absolute;right:0;top:0;height:20px;display:flex;align-items:center;z-index:80;
+    background:linear-gradient(90deg,transparent,rgba(6,12,22,.99) 26px);padding:0 12px 0 46px;
+    font:400 7px/1 var(--mono);letter-spacing:.18em;color:rgba(140,190,240,.34);text-transform:uppercase}
+</style>
+</head>
+<body>
+<div id="shell">
+
+  <!-- top ticker -->
+  <div id="tick"><div id="tickrun"></div></div>
+
+  <div id="stage">
+    <!-- ══ LEFT ══ -->
+    <div id="left">
+      <div id="greet">
+        <div>
+          <div id="hail">Good evening, <span>Connor</span></div>
+          <div id="sub">Eevee · ambient watch · 6 streams orchestrating</div>
+        </div>
+        <div id="clk"><div id="clock">00:08</div><div id="date">Eevee 27 July</div></div>
+      </div>
+
+      <div class="panel" id="cast">
+        <div class="ph">
+          <h2>Broadcast</h2>
+          <div class="meta live"><span class="dot"></span>Live · World feed · 1080p</div>
+        </div>
+        <div id="screen">
+          <div id="stars"></div>
+          <div id="beam"></div>
+          <div id="glow"></div>
+          <div id="globe"></div>
+          <div id="vig"></div>
+          <div id="net"><div id="netmark">sky</div><div id="netsub">news international</div></div>
+          <div id="livebadge"><i></i><span>LIVE</span></div>
+          <div id="hl">
+            <div id="hlbig">Markets close broadly higher as tech leads late-session rally</div>
+            <div id="hlsm">London · 05:08 BST · updated 2 min ago</div>
+          </div>
+          <div id="chy">
+            <div id="chytag">BREAKING</div>
+            <div id="chywrap"><div id="chyrun"></div></div>
+          </div>
+          <div id="cu">
+            <div id="cutag">Coming up</div>
+            <div id="cuwrap"><div id="curun"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="narr">
+        <div id="nbar"></div>
+        <div id="ntext">Pulling up this morning's index numbers and the overnight world feed — <em>reading only, nothing sent.</em></div>
+        <div id="nstat">Narrating · read-only</div>
+      </div>
+    </div>
+
+    <!-- ══ RIGHT ══ -->
+    <div id="right">
+      <div class="panel">
+        <div class="ph"><h2>Markets</h2><div class="meta live"><span class="dot"></span>live</div></div>
+        <div id="mkbody">
+          <div id="mkrow">
+            <div>
+              <div id="mkval">7,365.12</div>
+              <div id="mkdelta">▲ 105.90 &nbsp;+1.46%</div>
+            </div>
+            <div id="mklab"><div class="a">S&amp;P 500</div><div class="b">^GSPC · 1D</div></div>
+          </div>
+          <svg id="spark" viewBox="0 0 300 60" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4db4ff" stop-opacity=".38"/>
+                <stop offset="100%" stop-color="#4db4ff" stop-opacity="0"/>
+              </linearGradient>
+              <filter id="gl"><feGaussianBlur stdDeviation="1.6" result="b"/>
+                <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <path id="area" fill="url(#fill)"/>
+            <path id="line" fill="none" stroke="#4db4ff" stroke-width="1.4" filter="url(#gl)"
+                  stroke-linejoin="round" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="ph"><h2>Indices</h2><div class="meta">us close</div></div>
+        <div class="ix"><div class="ixn">Dow Jones</div><div class="ixr"><div class="ixv">49,910.59</div><div class="ixd up">+1.24%</div></div></div>
+        <div class="ix"><div class="ixn">S&amp;P 500</div><div class="ixr"><div class="ixv">7,365.12</div><div class="ixd up">+1.46%</div></div></div>
+        <div class="ix"><div class="ixn">Nasdaq</div><div class="ixr"><div class="ixv">25,838.94</div><div class="ixd up">+2.02%</div></div></div>
+        <div class="ix"><div class="ixn">FTSE 100</div><div class="ixr"><div class="ixv">9,412.30</div><div class="ixd dn">−0.38%</div></div></div>
+        <div class="ix"><div class="ixn">BTC-USD</div><div class="ixr"><div class="ixv">104,882.10</div><div class="ixd up">+3.11%</div></div></div>
+        <div id="src"><div id="srcmark">Bloomberg</div><div id="srctxt">untrusted external · fetched 00:07</div></div>
+      </div>
+
+      <div class="panel" id="feed">
+        <div class="ph"><h2>Intelligence feed</h2><div class="meta">24 items</div></div>
+        <div id="feedwrap"><div id="feedrun"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- orb -->
+  <div id="orb">
+    <div class="halo"></div>
+    <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+    <div class="core"><div class="wm">Eevee</div></div>
+  </div>
+  <div id="orblab">listening</div>
+
+  <div id="grain"></div>
+
+  <!-- idle -->
+  <div id="idle">
+    <div id="iorb"><div class="ih"></div><div class="ic"><div class="iw">Eevee</div></div></div>
+    <div id="iclock">00:08</div>
+    <div id="idate">Eevee 27 July</div>
+  </div>
+
+  <div id="hint">press I — idle / active</div>
+</div>
+
+<script>
+(function(){
+  /* ── ticker ─────────────────────────────────────────── */
+  var T=[["DJIA","49,910.59","+1.24%",1],["S&P","7,365.12","+1.46%",1],["NDX","25,838.94","+2.02%",1],
+    ["FTSE","9,412.30","−0.38%",0],["DAX","21,004.771","+0.62%",1],["N225","41,882.10","+0.91%",1],
+    ["BTC","104,882.10","+3.11%",1],["ETH","5,412.88","+2.04%",1],["GBP/USD","1.3142","−0.11%",0],
+    ["EUR/USD","1.1687","+0.08%",1],["BRENT","74.22","−0.94%",0],["GOLD","3,410.55","+0.42%",1],
+    ["VIX","13.88","−4.10%",0],["US10Y","4.112","+0.02","1"]];
+  var t="";for(var k=0;k<2;k++)for(var i=0;i<T.length;i++){var r=T[i];
+    t+='<div class="ti">'+r[0]+' <b>'+r[1]+'</b> <span class="'+(r[3]?"u":"d")+'">'+r[2]+'</span></div>';}
+  document.getElementById("tickrun").innerHTML=t;
+
+  /* ── chyron ─────────────────────────────────────────── */
+  var C=[["Markets","Wall Street closes higher; Nasdaq up 2.02% on chip strength"],
+    ["World","EU ministers agree framework on cross-border energy reserves"],
+    ["Tech","Regulator opens consultation on autonomous agent disclosure rules"],
+    ["Business","Airline group reports record summer load factors"],
+    ["Science","Ocean survey logs largest seagrass recovery on record"]];
+  var c="";for(var k=0;k<2;k++)for(var i=0;i<C.length;i++)
+    c+='<div class="cy"><b>'+C[i][0]+'</b>'+C[i][1]+'</div>';
+  document.getElementById("chyrun").innerHTML=c;
+
+  /* ── coming up ──────────────────────────────────────── */
+  var U=["06:00 world business report","06:30 the briefing","07:00 markets open — europe",
+    "07:45 tech desk special","08:30 weather & travel","09:00 morning headlines"];
+  var u="";for(var k=0;k<2;k++)for(var i=0;i<U.length;i++)u+='<div class="cui">'+U[i]+'</div>';
+  document.getElementById("curun").innerHTML=u;
+
+  /* ── feed ───────────────────────────────────────────── */
+  var F=[["BBC World","00:04","Energy ministers signal agreement on a shared winter reserve mechanism after two days of talks."],
+    ["NPR","23:51","Chip suppliers raise full-year guidance, citing sustained datacentre demand into next quarter."],
+    ["Reuters","23:38","Sterling steadies against the dollar ahead of Thursday's rate decision."],
+    ["BBC World","23:20","Coastal survey records the widest seagrass regrowth measured since monitoring began in 1994."],
+    ["AP","23:02","Freight operators report clearing the backlog that built through the early-summer strike."],
+    ["NPR","22:47","Housing starts tick up for a third straight month, though permits remain below last year."]];
+  var f="";for(var k=0;k<2;k++)for(var i=0;i<F.length;i++)
+    f+='<div class="fi"><div class="fh"><div class="fs">'+F[i][0]+'</div><div class="ft">'+F[i][1]+'</div></div><div class="fx">'+F[i][2]+'</div></div>';
+  document.getElementById("feedrun").innerHTML=f;
+
+  /* ── sparkline (seeded walk) ────────────────────────── */
+  var s=42,N=90,v=30,pts=[];
+  function rnd(){s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;}
+  for(var i=0;i<N;i++){v+=(rnd()-.44)*4.2;v=Math.max(8,Math.min(52,v));pts.push(v);}
+  var d="",a="";
+  for(var i=0;i<N;i++){var x=(i/(N-1))*300,y=60-pts[i];d+=(i?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);}
+  a=d+"L300 60 L0 60 Z";
+  document.getElementById("line").setAttribute("d",d);
+  document.getElementById("area").setAttribute("d",a);
+
+  /* ── starfield behind globe ─────────────────────────── */
+  var sf=document.getElementById("stars"),sfh="";
+  for(var i=0;i<110;i++){
+    var sz=(rnd()*1.6+.5).toFixed(2);
+    sfh+='<div class="st" style="left:'+(rnd()*100).toFixed(2)+'%;top:'+(rnd()*100).toFixed(2)
+      +'%;width:'+sz+'px;height:'+sz+'px;opacity:'+(.15+rnd()*.55).toFixed(2)
+      +';animation-delay:'+(rnd()*4).toFixed(2)+'s"></div>';}
+  sf.innerHTML=sfh;
+
+  /* ── orb specks ─────────────────────────────────────── */
+  var orb=document.getElementById("orb");
+  for(var i=0;i<16;i++){var e=document.createElement("div");e.className="spk";
+    var ang=rnd()*Math.PI*2,rad=26+rnd()*24;
+    e.style.left=(52+Math.cos(ang)*rad)+"px";e.style.top=(52+Math.sin(ang)*rad)+"px";
+    e.style.animationDelay=(rnd()*3).toFixed(2)+"s";orb.appendChild(e);}
+
+  /* ── idle orb specks ────────────────────────────────── */
+  var io=document.getElementById("iorb");
+  for(var i=0;i<26;i++){var e2=document.createElement("div");e2.className="spk";
+    var a2=rnd()*Math.PI*2,r2=30+rnd()*40;
+    e2.style.left=(66+Math.cos(a2)*r2)+"px";e2.style.top=(66+Math.sin(a2)*r2)+"px";
+    e2.style.width=e2.style.height=(rnd()*1.8+.9).toFixed(2)+"px";
+    e2.style.zIndex="3";e2.style.animationDelay=(rnd()*3).toFixed(2)+"s";io.appendChild(e2);}
+
+  /* ── clock ──────────────────────────────────────────── */
+  function pad(n){return n<10?"0"+n:""+n;}
+  var DAY=["Sunday","Eevee","Tuesday","Wednesday","Thursday","Eevee","Saturday"],
+      MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  function tickClock(){
+    var n=new Date(),hm=pad(n.getHours())+":"+pad(n.getMinutes()),
+        ds=DAY[n.getDay()]+" "+n.getDate()+" "+MON[n.getMonth()];
+    document.getElementById("clock").textContent=hm;
+    document.getElementById("date").textContent=ds;
+    document.getElementById("iclock").textContent=hm;
+    document.getElementById("idate").textContent=ds;
+    var h=n.getHours(),g=h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+    document.getElementById("hail").innerHTML=g+', <span>Connor</span>';
+  }
+  tickClock();setInterval(tickClock,10000);
+
+  /* ── narration cycle ────────────────────────────────── */
+  var NAR=[['Pulling up this morning\'s index numbers and the overnight world feed — ','reading only, nothing sent.'],
+    ['Nasdaq is leading the session, up 2.02% — ','I\'ve pinned it to the top of your brief.'],
+    ['Watching the energy story out of Brussels; ','I\'ll surface it if it moves markets.'],
+    ['Sterling steadied ahead of Thursday\'s decision — ','flagged for your morning read.']];
+  var ni=0;
+  setInterval(function(){ni=(ni+1)%NAR.length;
+    document.getElementById("ntext").innerHTML=NAR[ni][0]+'<em>'+NAR[ni][1]+'</em>';},7000);
+
+  /* ── idle toggle ────────────────────────────────────── */
+  document.addEventListener("keydown",function(e){
+    if(e.key==="i"||e.key==="I")document.getElementById("idle").classList.toggle("on");});
+})();
+</script>
+</body>
+</html>

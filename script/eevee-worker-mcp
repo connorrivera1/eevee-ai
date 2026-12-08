@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Credentialless MCP tools for a Seatbelt-confined Eevee worker."""
+
+from __future__ import annotations
+
+import fnmatch
+import glob as glob_module
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+
+MAX_MESSAGE_BYTES = 1024 * 1024
+MAX_FILE_BYTES = 2 * 1024 * 1024
+MAX_OUTPUT_BYTES = 128 * 1024
+MAX_RESULTS = 1000
+
+
+def contained(root: str, candidate: str) -> bool:
+    try:
+        return os.path.commonpath((root, candidate)) == root
+    except ValueError:
+        return False
+
+
+STAGING = os.path.realpath(os.environ["EEVEE_WORKER_ROOT"])
+READ_ROOTS = tuple(
+    os.path.realpath(item) for item in json.loads(os.environ.get("EEVEE_READ_ROOTS_JSON", "[]"))
+)
+
+
+def resolve_path(raw: Any, *, writing: bool = False) -> str:
+    if not isinstance(raw, str) or not raw or len(raw.encode()) > 4096:
+        raise ValueError("path is missing or exceeds its bound")
+    candidate = raw if os.path.isabs(raw) else os.path.join(STAGING, raw)
+    if writing and not os.path.lexists(candidate):
+        parent = os.path.realpath(os.path.dirname(candidate) or STAGING)
+        candidate = os.path.join(parent, os.path.basename(candidate))
+    else:
+        candidate = os.path.realpath(candidate)
+    if writing:
+        if not contained(STAGING, candidate):
+            raise PermissionError("writes are confined to worker staging")
+    elif not contained(STAGING, candidate) and not any(
+        contained(root, candidate) for root in READ_ROOTS
+    ):
+        raise PermissionError("path is outside the typed read roots")
+    return candidate
+
+
+def bounded_text(value: Any, label: str, maximum: int = MAX_FILE_BYTES) -> str:
+    if not isinstance(value, str) or len(value.encode()) > maximum:
+        raise ValueError(f"{label} is not a bounded string")
+    return value
+
+
+def read_file(arguments: dict[str, Any]) -> str:
+    path = resolve_path(arguments.get("path"))
+    metadata = os.lstat(path)
+    if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+        raise ValueError("read target is not a regular file")
+    if metadata.st_size > MAX_FILE_BYTES:
+        raise ValueError("read target exceeds the file-size bound")
+    with open(path, "r", encoding="utf-8", errors="replace") as handle:
+        content = handle.read(MAX_FILE_BYTES + 1)
+    if len(content.encode()) > MAX_FILE_BYTES:
+        raise ValueError("read target exceeds the file-size bound")
+    offset = int(arguments.get("offset", 0))
+    limit = int(arguments.get("limit", 2000))
+    if offset < 0 or not 1 <= limit <= 10_000:
+        raise ValueError("line range is outside its bound")
+    lines = content.splitlines()
+    selected = lines[offset : offset + limit]
+    return "\n".join(f"{offset + index + 1}: {line}" for index, line in enumerate(selected))
+
+
+def write_file(arguments: dict[str, Any]) -> str:
+    path = resolve_path(arguments.get("path"), writing=True)
+    content = bounded_text(arguments.get("content"), "content")
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    descriptor = os.open(path, flags, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(content)
+    return f"wrote {len(content.encode())} bytes to {path}"
+
+
+def edit_file(arguments: dict[str, Any]) -> str:
+    path = resolve_path(arguments.get("path"), writing=True)
+    old = bounded_text(arguments.get("old_text"), "old_text")
+    new = bounded_text(arguments.get("new_text"), "new_text")
+    replace_all = arguments.get("replace_all", False)
+    if not isinstance(replace_all, bool) or not old:
+        raise ValueError("edit arguments are invalid")
+    metadata = os.lstat(path)
+    if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+        raise ValueError("edit target is not a regular file")
+    with open(path, "r", encoding="utf-8", errors="strict") as handle:
+        content = handle.read(MAX_FILE_BYTES + 1)
+    occurrences = content.count(old)
+    if occurrences == 0 or (occurrences != 1 and not replace_all):
+        raise ValueError(f"old_text occurrence count is {occurrences}")
+    updated = content.replace(old, new) if replace_all else content.replace(old, new, 1)
+    if len(updated.encode()) > MAX_FILE_BYTES:
+        raise ValueError("edited file exceeds the size bound")
+    flags = os.O_WRONLY | os.O_TRUNC
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(updated)
+    return f"edited {path}"
+
+
+def glob_paths(arguments: dict[str, Any]) -> str:
+    pattern = bounded_text(arguments.get("pattern"), "pattern", 4096)
+    root = resolve_path(arguments.get("path", "."))
+    if not os.path.isdir(root):
+        raise ValueError("glob root is not a directory")
+    matches = []
+    for candidate in glob_module.iglob(os.path.join(root, pattern), recursive=True):
+        canonical = os.path.realpath(candidate)
+        if contained(root, canonical):
+            matches.append(canonical)
+        if len(matches) >= MAX_RESULTS:
+            break
+    return "\n".join(sorted(matches))
+
+
+def grep_files(arguments: dict[str, Any]) -> str:
+    pattern = bounded_text(arguments.get("pattern"), "pattern", 4096)
+    root = resolve_path(arguments.get("path", "."))
+    file_glob = bounded_text(arguments.get("glob", "*"), "glob", 1024)
+    expression = re.compile(pattern)
+    results = []
+    candidates = [root] if os.path.isfile(root) else (
+        os.path.join(directory, name)
+        for directory, _, names in os.walk(root, followlinks=False)
+        for name in names
+    )
+    for candidate in candidates:
+        if not fnmatch.fnmatch(os.path.basename(candidate), file_glob):
+            continue
+        try:
+            canonical = resolve_path(candidate)
+            metadata = os.lstat(canonical)
+            if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+                continue
+            with open(canonical, "r", encoding="utf-8", errors="replace") as handle:
+                for line_number, line in enumerate(handle, 1):
+                    if expression.search(line):
+                        results.append(f"{canonical}:{line_number}:{line.rstrip()}")
+                        if len(results) >= MAX_RESULTS:
+                            return "\n".join(results)
+        except (OSError, ValueError):
+            continue
+    return "\n".join(results)
+
+
+def run_bash(arguments: dict[str, Any]) -> str:
+    command = bounded_text(arguments.get("command"), "command", 64 * 1024)
+    timeout = int(arguments.get("timeout_seconds", 120))
+    if not 1 <= timeout <= 600:
+        raise ValueError("timeout is outside its bound")
+    completed = subprocess.run(
+        ["/bin/bash", "-c", command],
+        cwd=STAGING,
+        env=os.environ.copy(),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=timeout,
+        check=False,
+    )
+    output = completed.stdout[:MAX_OUTPUT_BYTES].decode("utf-8", "replace")
+    if len(completed.stdout) > MAX_OUTPUT_BYTES:
+        output += "\n[output truncated]"
+    return f"exit_code={completed.returncode}\n{output}".rstrip()
+
+
+TOOLS = {
+    "read_file": ("Read a UTF-8 text file from staging or an explicit context root.", {"path": {"type": "string"}, "offset": {"type": "integer"}, "limit": {"type": "integer"}}, ["path"], read_file),
+    "write_file": ("Write a UTF-8 text file inside staging.", {"path": {"type": "string"}, "content": {"type": "string"}}, ["path", "content"], write_file),
+    "edit_file": ("Replace exact text inside a staging file.", {"path": {"type": "string"}, "old_text": {"type": "string"}, "new_text": {"type": "string"}, "replace_all": {"type": "boolean"}}, ["path", "old_text", "new_text"], edit_file),
+    "glob": ("Find paths below a typed root.", {"pattern": {"type": "string"}, "path": {"type": "string"}}, ["pattern"], glob_paths),
+    "grep": ("Search text below a typed root with a regular expression.", {"pattern": {"type": "string"}, "path": {"type": "string"}, "glob": {"type": "string"}}, ["pattern"], grep_files),
+    "bash": ("Run a shell command inside the OS-confined staging sandbox.", {"command": {"type": "string"}, "timeout_seconds": {"type": "integer"}}, ["command"], run_bash),
+}
+
+
+def response(identifier: Any, *, result: Any = None, error: Any = None) -> None:
+    document: dict[str, Any] = {"jsonrpc": "2.0", "id": identifier}
+    if error is not None:
+        document["error"] = error
+    else:
+        document["result"] = result
+    print(json.dumps(document, separators=(",", ":")), flush=True)
+
+
+for raw_line in sys.stdin.buffer:
+    if len(raw_line) > MAX_MESSAGE_BYTES:
+        break
+    try:
+        request = json.loads(raw_line)
+    except (TypeError, ValueError):
+        continue
+    if not isinstance(request, dict):
+        continue
+    identifier = request.get("id")
+    method = request.get("method")
+    if identifier is None:
+        continue
+    if method == "initialize":
+        response(identifier, result={
+            "protocolVersion": "2025-06-18",
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": "eevee-worker", "version": "1.0.0"},
+        })
+    elif method == "ping":
+        response(identifier, result={})
+    elif method == "tools/list":
+        response(identifier, result={"tools": [
+            {
+                "name": name,
+                "description": description,
+                "inputSchema": {"type": "object", "properties": properties, "required": required, "additionalProperties": False},
+            }
+            for name, (description, properties, required, _) in TOOLS.items()
+        ]})
+    elif method == "tools/call":
+        params = request.get("params") or {}
+        name = params.get("name") if isinstance(params, dict) else None
+        arguments = (params.get("arguments") or {}) if isinstance(params, dict) else {}
+        if name not in TOOLS or not isinstance(arguments, dict):
+            response(identifier, error={"code": -32602, "message": "invalid tool call"})
+            continue
+        try:
+            text = TOOLS[name][3](arguments)
+            response(identifier, result={"content": [{"type": "text", "text": text}], "isError": False})
+        except subprocess.TimeoutExpired:
+            response(identifier, result={"content": [{"type": "text", "text": "command timed out"}], "isError": True})
+        except Exception as error:
+            response(identifier, result={"content": [{"type": "text", "text": f"{type(error).__name__}: {error}"}], "isError": True})
+    else:
+        response(identifier, error={"code": -32601, "message": "method not found"})

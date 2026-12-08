@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template for Eevee's iMessage recv loop. `build_and_run.sh` substitutes
+  __EEVEE_REPO__ and __EEVEE_HOME__ at install time and lints the result;
+  the placeholders keep the template a valid plist so `plutil -lint` can
+  check it in the repo too.
+
+  The loop polls ~/Library/Messages/chat.db for inbound texts from the owner
+  (his one-time Full Disk Access grant for /usr/bin/python3 is what lets it
+  read), routes each through the running app's text-turn door, and replies
+  via Messages.app (his one-time Automation grant). It runs as a LaunchAgent
+  — his login session — because both grants and Messages itself live there.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.eevee.imessage</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/python3</string>
+        <string>__EEVEE_REPO__/script/eevee-imessage-pipeline.py</string>
+        <string>recv-loop</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+    <key>StandardOutPath</key>
+    <string>__EEVEE_HOME__/Library/Application Support/com.eevee.desktop/imessage-recv-loop.log</string>
+    <key>StandardErrorPath</key>
+    <string>__EEVEE_HOME__/Library/Application Support/com.eevee.desktop/imessage-recv-loop.log</string>
+</dict>
+</plist>
