@@ -1,0 +1,21 @@
+projects/
+outbox/
+data/
+# ...except the creator roster. `data/` is ignored because it holds generated
+# artefacts, and this file was born into it and silently inherited that — so it
+# existed only on his machine and a fresh clone lost every creator niche, which
+# is the difference between "coulda been records" and "druski funny compilation".
+!data/
+data/*
+!data/creator-niches.json
+credentials/*
+!credentials/README.md
+assets/sfx/_placeholder_*.wav
+assets/music/*
+!assets/music/.gitkeep
+assets/sfx/*
+!assets/sfx/.gitkeep
+__pycache__/
+*.pyc
+assets/textcache/
+.venv-test/

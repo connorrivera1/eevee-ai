@@ -1,0 +1,87 @@
+{
+  "topic": "Funniest Agent00 Moments",
+  "reviewed_at": "2026-08-05T20:46:52.527824Z",
+  "review_policy": {
+    "reviewer": "rf.rights.build_manifest (machine licence verification)",
+    "rights": "Every source is CC-BY as reported by the platform for that video, uploaded by the subject of the topic on their own channel. Licence re-read per video at source time; a claim that stops verifying is rejected rather than published.",
+    "attribution_required": true,
+    "human_review_performed": false
+  },
+  "candidates": [
+    {
+      "url": "https://www.youtube.com/watch?v=J6_xY5A6t0o",
+      "label": "PLAYING EVERY SINGLE NBA 2K GAME IN ONE VIDEO...",
+      "humor_score": 9.5,
+      "curation_reason": "Agent 00 OG published this on their own channel under Creative Commons Attribution license (reuse allowed). Ranked #1 of 5 by view count (6778583); machine view-rank, not a human humour judgement.",
+      "rights_status": "creative_commons",
+      "attribution": "Agent 00 OG \u2014 CC BY 3.0",
+      "rights_evidence": {
+        "rights_status": "creative_commons",
+        "source_url_sha256": "11d57eb8ba0d924007bd6396b13b6daac67e5f2202965c6cbedd8e4aec23b040",
+        "evidence_sha256": "52bc5de4639e9517cad5e8782736a10436c341987c714a9b7b5484a5c7c28682",
+        "reference": "Creative Commons Attribution license (reuse allowed) \u2014 Agent 00 OG \u2014 data/rights-evidence/J6_xY5A6t0o.json",
+        "verified_at": "2026-08-05T20:46:52.527824Z"
+      }
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=lzPDqchoDzg",
+      "label": "IF YOU KNEW WHAT GOES ON IN THE PC VERSION OF NBA 2K21",
+      "humor_score": 8.88,
+      "curation_reason": "Agent 00 OG published this on their own channel under Creative Commons Attribution license (reuse allowed). Ranked #2 of 5 by view count (964216); machine view-rank, not a human humour judgement.",
+      "rights_status": "creative_commons",
+      "attribution": "Agent 00 OG \u2014 CC BY 3.0",
+      "rights_evidence": {
+        "rights_status": "creative_commons",
+        "source_url_sha256": "15995c07c15970749ed4d1d622e70e1a696d4e76387d50d870ef78fecc80103d",
+        "evidence_sha256": "30dfbe95f5a32f3addbe05947a0cb8595edce8ccad32330576f6d1803abe69dd",
+        "reference": "Creative Commons Attribution license (reuse allowed) \u2014 Agent 00 OG \u2014 data/rights-evidence/lzPDqchoDzg.json",
+        "verified_at": "2026-08-05T20:46:52.527824Z"
+      }
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=03iCVupKZR4",
+      "label": "WHAT 1000 HOURS OF EXPERIENCE WITH A 3 LEVEL SCORER LOOKS LIKE...",
+      "humor_score": 8.25,
+      "curation_reason": "Agent 00 OG published this on their own channel under Creative Commons Attribution license (reuse allowed). Ranked #3 of 5 by view count (750338); machine view-rank, not a human humour judgement.",
+      "rights_status": "creative_commons",
+      "attribution": "Agent 00 OG \u2014 CC BY 3.0",
+      "rights_evidence": {
+        "rights_status": "creative_commons",
+        "source_url_sha256": "4d07c7e05cfca21103b7c6a7ff3bdbe99d8c0bcae05f095f5fd310c837b6223e",
+        "evidence_sha256": "98c0e6ca17ac71db03b82784d1cca8b21c3efb59ac5dcfd5d10df27b4e89e3a0",
+        "reference": "Creative Commons Attribution license (reuse allowed) \u2014 Agent 00 OG \u2014 data/rights-evidence/03iCVupKZR4.json",
+        "verified_at": "2026-08-05T20:46:52.527824Z"
+      }
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=HsrHGKkbNRc",
+      "label": "HIGHLY QUESTIONABLE NBA 2K19 MOMENTS",
+      "humor_score": 7.62,
+      "curation_reason": "Agent 00 OG published this on their own channel under Creative Commons Attribution license (reuse allowed). Ranked #4 of 5 by view count (714010); machine view-rank, not a human humour judgement.",
+      "rights_status": "creative_commons",
+      "attribution": "Agent 00 OG \u2014 CC BY 3.0",
+      "rights_evidence": {
+        "rights_status": "creative_commons",
+        "source_url_sha256": "502ef65ece2a9d81838dea67268f7c9c539c4ea802cb64974df14eca90e1b89a",
+        "evidence_sha256": "1c4a408a9dea9393c150e257887e8b24259aa7fdf887417704f6085d27163053",
+        "reference": "Creative Commons Attribution license (reuse allowed) \u2014 Agent 00 OG \u2014 data/rights-evidence/HsrHGKkbNRc.json",
+        "verified_at": "2026-08-05T20:46:52.527824Z"
+      }
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=nnXRMxUhqpk",
+      "label": "nba 2k19 but stretch 4's green every contested jumpshot",
+      "humor_score": 7.0,
+      "curation_reason": "Agent 00 OG published this on their own channel under Creative Commons Attribution license (reuse allowed). Ranked #5 of 5 by view count (499243); machine view-rank, not a human humour judgement.",
+      "rights_status": "creative_commons",
+      "attribution": "Agent 00 OG \u2014 CC BY 3.0",
+      "rights_evidence": {
+        "rights_status": "creative_commons",
+        "source_url_sha256": "d83668b5e6e4694aa4200846aa080cdc6a5312900e64f65271177c7edf28c575",
+        "evidence_sha256": "6f99cbbb1ab908fca2751a4bdd3ffbd8108a786f6f6a4f3a33e2c06aa31831e2",
+        "reference": "Creative Commons Attribution license (reuse allowed) \u2014 Agent 00 OG \u2014 data/rights-evidence/nnXRMxUhqpk.json",
+        "verified_at": "2026-08-05T20:46:52.527824Z"
+      }
+    }
+  ]
+}

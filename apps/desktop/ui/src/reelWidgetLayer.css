@@ -1,0 +1,412 @@
+.reel-widget-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  font-family: var(--font-mono);
+}
+
+.reel-widget {
+  position: absolute;
+  isolation: isolate;
+  overflow: visible;
+  border: 0;
+  color: rgb(var(--m255) / 88%);
+  background: none;
+  box-shadow: none;
+  pointer-events: auto;
+  animation: reel-widget-pop var(--reel-widget-enter-ms, 520ms) var(--ease-hud) var(--reel-widget-enter-delay, 0ms) both;
+}
+
+.reel-widget::before {
+  position: absolute;
+  inset: 18px 0 0;
+  z-index: 0;
+  border: 1px solid rgb(var(--eve-glow-rgb) / 56%);
+  background:
+    linear-gradient(135deg, rgb(var(--eve-core-rgb) / 7%), transparent 45%),
+    rgb(28 28 28 / 72%);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 52%),
+    0 0 28px rgb(var(--eve-core-rgb) / 12%),
+    0 22px 52px rgb(0 0 0 / 46%),
+    inset 0 0 42px rgb(var(--eve-core-rgb) / 7%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%);
+  backdrop-filter: blur(14px) saturate(118%);
+  -webkit-backdrop-filter: blur(14px) saturate(118%);
+  content: "";
+  pointer-events: none;
+}
+
+.reel-widget > * {
+  position: relative;
+  z-index: 1;
+}
+
+.reel-chat-widget {
+  top: 15%;
+  left: clamp(24px, calc(50% - 11.5 * var(--grid-cell)), 28%);
+  width: clamp(220px, calc(4.9 * var(--grid-cell)), 320px);
+  height: clamp(280px, calc(6.7 * var(--grid-cell)), 380px);
+  display: grid;
+  grid-template-rows: 24px minmax(0, 1fr) 4px 70px;
+}
+
+.reel-music-widget {
+  top: 39%;
+  left: clamp(260px, calc(50% - 6.3 * var(--grid-cell)), 44%);
+  z-index: 2;
+  width: clamp(290px, calc(6.9 * var(--grid-cell)), 430px);
+  height: clamp(132px, calc(2.9 * var(--grid-cell)), 172px);
+  display: grid;
+  grid-template-columns: minmax(86px, 31%) 1fr;
+  gap: 12px;
+  padding: 30px 14px 12px;
+}
+
+@keyframes reel-widget-pop {
+  from {
+    opacity: 0;
+    transform: translate(20px, 18px) scale(0.88);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-2px, -1px) scale(1.012);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+.reel-widget.is-closing {
+  pointer-events: none;
+  animation: reel-widget-close var(--reel-widget-close-ms, 380ms) ease-in both;
+}
+
+@keyframes reel-widget-close {
+  to {
+    opacity: 0;
+    transform: translate(-14px, -10px) scale(0.92);
+  }
+}
+
+.reel-widget-tab {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 120px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 9px;
+  color: rgb(var(--m4) / 96%);
+  background: rgb(var(--eve-glow-rgb) / 92%);
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 100%, 0 100%);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+
+.reel-widget-tab button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 22px;
+  padding: 0;
+  border: 0;
+  color: currentColor;
+  background: none;
+  opacity: 0;
+}
+
+.reel-chat-log {
+  grid-row: 2;
+  min-height: 0;
+  margin: 0 11px;
+  padding: 11px 3px 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+  font-size: 10px;
+  line-height: 1.45;
+  user-select: text;
+}
+
+.reel-chat-log p + p {
+  margin-top: 7px;
+}
+
+.reel-chat-log .is-owner {
+  color: rgb(var(--m255) / 68%);
+  font-weight: 400;
+}
+
+.reel-chat-log .is-eevee {
+  color: rgb(var(--m255) / 96%);
+  font-weight: 750;
+}
+
+.reel-chat-log .is-live {
+  animation: prompt-breathe 1.4s ease-in-out infinite;
+}
+
+/* Tool rounds show a quiet ellipsis instead of the draft play-by-play;
+   `is-live` already lends it the breathe. */
+.reel-chat-log .is-composing {
+  color: rgb(var(--m255) / 55%);
+  letter-spacing: 3px;
+}
+
+.reel-chat-progress {
+  grid-row: 3;
+  position: relative;
+  margin: 0 11px;
+  border-top: 1px solid rgb(var(--eve-glow-rgb) / 36%);
+}
+
+.reel-chat-progress span {
+  position: relative;
+  display: block;
+  width: 86%;
+  height: 3px;
+  background: rgb(var(--eve-glow-rgb) / 88%);
+  box-shadow: 0 0 10px rgb(var(--eve-core-rgb) / 70%);
+}
+
+.reel-chat-progress span::after {
+  position: absolute;
+  top: -2px;
+  right: -1px;
+  width: 3px;
+  height: 7px;
+  background: rgb(var(--eve-glow-rgb));
+  box-shadow: 0 0 8px rgb(var(--eve-core-rgb));
+  content: "";
+}
+
+.reel-chat-progress.is-active span {
+  animation: reel-chat-working 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes reel-chat-working {
+  to { width: 98%; }
+}
+
+.reel-chat-form {
+  grid-row: 4;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 30px 26px;
+  align-items: center;
+  column-gap: 7px;
+  padding: 4px 11px 7px;
+  border-top: 1px solid rgb(var(--m255) / 10%);
+  font-size: 10px;
+}
+
+.reel-chat-form input {
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  color: rgb(var(--m255) / 92%);
+  background: transparent;
+  font-family: var(--font-mono);
+}
+
+.reel-chat-form input::placeholder {
+  color: rgb(var(--m255) / 54%);
+}
+
+.reel-chat-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+
+.reel-chat-actions button {
+  padding: 0;
+  border: 0;
+  color: rgb(var(--m255) / 76%);
+  background: none;
+  font-size: 10px;
+}
+
+.reel-chat-actions button:last-child {
+  margin-left: auto;
+}
+
+.reel-chat-actions .reel-chat-stop {
+  color: rgb(var(--fault-rgb) / 94%);
+}
+
+.reel-chat-actions button:disabled {
+  opacity: 0.82;
+}
+
+.reel-music-art {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgb(var(--m255) / 72%);
+  background:
+    radial-gradient(circle at 64% 27%, rgb(236 236 236 / 88%) 0 10%, transparent 11%),
+    linear-gradient(142deg, rgb(178 178 178 / 80%), rgb(96 96 96 / 72%) 46%, rgb(16 16 16) 47%);
+}
+
+.reel-music-art.has-artwork {
+  background: rgb(11 11 11);
+}
+
+.reel-music-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.reel-music-art.has-artwork .reel-music-silhouette {
+  display: none;
+}
+
+.reel-music-silhouette {
+  position: absolute;
+  right: 12%;
+  bottom: -12%;
+  width: 46%;
+  height: 78%;
+  border-radius: 50% 50% 8% 8%;
+  background: rgb(238 238 238 / 88%);
+  transform: rotate(-9deg);
+}
+
+.reel-music-art strong {
+  position: absolute;
+  bottom: 5px;
+  left: 6px;
+  padding: 1px 4px;
+  color: rgb(var(--m255) / 90%);
+  background: rgb(0 0 0 / 74%);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.reel-music-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.reel-music-title {
+  overflow: hidden;
+  color: rgb(var(--m255) / 98%);
+  font-size: clamp(15px, 1.3vw, 21px);
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reel-music-artist {
+  overflow: hidden;
+  color: rgb(var(--m255) / 74%);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reel-music-time {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 7px;
+  margin-top: auto;
+  color: rgb(var(--m255) / 82%);
+  font-size: 9px;
+}
+
+.reel-music-time i {
+  height: 3px;
+  overflow: hidden;
+  background: rgb(var(--m255) / 32%);
+}
+
+.reel-music-time b {
+  display: block;
+  height: 100%;
+  background: rgb(var(--eve-glow-rgb) / 92%);
+}
+
+.reel-music-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.reel-music-controls button {
+  width: 32px;
+  height: 30px;
+  border: 1px solid rgb(var(--eve-glow-rgb) / 52%);
+  color: rgb(var(--m255) / 92%);
+  background: rgb(var(--eve-core-rgb) / 10%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.reel-music-controls button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.reel-music-controls button.is-primary:not(:disabled) {
+  color: rgb(23 23 23);
+  background: rgb(var(--eve-glow-rgb) / 88%);
+}
+
+.reel-music-controls button.is-primary svg {
+  fill: currentColor;
+}
+
+.reel-music-controls button:disabled {
+  opacity: 0.42;
+}
+
+.reel-music-controls button.is-active {
+  border-color: rgb(var(--eve-glow-rgb) / 92%);
+  color: rgb(var(--eve-glow-rgb) / 100%);
+  background: rgb(var(--eve-core-rgb) / 28%);
+  box-shadow: 0 0 10px rgb(var(--eve-core-rgb) / 34%);
+}
+
+@media (max-width: 900px) {
+  .reel-chat-widget {
+    top: 8%;
+    left: 3%;
+    width: min(42vw, 280px);
+    height: min(46vh, 330px);
+  }
+  .reel-music-widget {
+    top: 46%;
+    left: 34%;
+    width: min(62vw, 380px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-widget,
+  .reel-chat-progress.is-active span,
+  .reel-chat-log .is-live {
+    animation: none;
+  }
+}

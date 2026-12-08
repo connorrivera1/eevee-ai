@@ -1,0 +1,57 @@
+{
+  "topic": "Funniest Markiplier Moments",
+  "reviewed_at": "2026-08-05T21:24:31.787062Z",
+  "review_policy": {
+    "reviewer": "rf.rights.build_manifest (machine licence verification)",
+    "rights": "Every source is CC-BY as reported by the platform for that video, uploaded by the subject of the topic on their own channel. Licence re-read per video at source time; a claim that stops verifying is rejected rather than published.",
+    "attribution_required": true,
+    "human_review_performed": false
+  },
+  "candidates": [
+    {
+      "url": "https://www.youtube.com/watch?v=BptxiIJhGd4",
+      "label": "My longest hello everybody ever",
+      "humor_score": 9.5,
+      "curation_reason": "Markiplier published this on their own channel under Creative Commons Attribution license (reuse allowed). Ranked #1 of 3 by view count (7368491); machine view-rank, not a human humour judgement.",
+      "rights_status": "creative_commons",
+      "attribution": "Markiplier \u2014 CC BY 3.0",
+      "rights_evidence": {
+        "rights_status": "creative_commons",
+        "source_url_sha256": "d30d00794ed62da64679141ed353dae62573770c26c0189ca94d8f720a2d8e0b",
+        "evidence_sha256": "5c4c40584bff33d2adec6631fde9b28769fcee005f4db178547021d5259d8b08",
+        "reference": "Creative Commons Attribution license (reuse allowed) \u2014 Markiplier \u2014 /Users/connorrivera/E.E.V.E.E/apps/rankforge/data/rights-evidence/BptxiIJhGd4.json",
+        "verified_at": "2026-08-05T21:24:31.787062Z"
+      }
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=kTzKZDvQhBI",
+      "label": "lil bitch",
+      "humor_score": 8.25,
+      "curation_reason": "Markiplier published this on their own channel under Creative Commons Attribution license (reuse allowed). Ranked #2 of 3 by view count (4765868); machine view-rank, not a human humour judgement.",
+      "rights_status": "creative_commons",
+      "attribution": "Markiplier \u2014 CC BY 3.0",
+      "rights_evidence": {
+        "rights_status": "creative_commons",
+        "source_url_sha256": "7f5ff506aa1dba8f00a411368be7b104ab5108d9c3f4329e9a395b4b8cd7173a",
+        "evidence_sha256": "f260d69db65996334ef5d5805e83098db2a43bf163c3e6b79479b1dc7fe64b8e",
+        "reference": "Creative Commons Attribution license (reuse allowed) \u2014 Markiplier \u2014 /Users/connorrivera/E.E.V.E.E/apps/rankforge/data/rights-evidence/kTzKZDvQhBI.json",
+        "verified_at": "2026-08-05T21:24:31.787062Z"
+      }
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=c_rQ4FL0Vg4",
+      "label": "2 YEARS OF MARKIPLIER!!",
+      "humor_score": 7.0,
+      "curation_reason": "Markiplier published this on their own channel under Creative Commons Attribution license (reuse allowed). Ranked #3 of 3 by view count (664403); machine view-rank, not a human humour judgement.",
+      "rights_status": "creative_commons",
+      "attribution": "Markiplier \u2014 CC BY 3.0",
+      "rights_evidence": {
+        "rights_status": "creative_commons",
+        "source_url_sha256": "a01a1e2f5a69df788656bc507cf564ceec129bd65758c5bc692ceb8847a0d864",
+        "evidence_sha256": "810efcedb6bdf76e8e71d5d838d9a085b7b29681b60a14f6b88aecdfa7c21376",
+        "reference": "Creative Commons Attribution license (reuse allowed) \u2014 Markiplier \u2014 /Users/connorrivera/E.E.V.E.E/apps/rankforge/data/rights-evidence/c_rQ4FL0Vg4.json",
+        "verified_at": "2026-08-05T21:24:31.787062Z"
+      }
+    }
+  ]
+}

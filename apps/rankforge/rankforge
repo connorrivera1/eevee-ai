@@ -1,0 +1,20 @@
+#!/bin/bash
+# Robust launcher for the rankforge CLI.
+#
+# Friday's Hermes workers and the Finder-launched app run with a minimal PATH
+# that lacks Homebrew, so `#!/usr/bin/env python3` would resolve to the Xcode
+# Command Line Tools python stub — which errors with exit 69 until the Xcode
+# license is accepted. We prepend Homebrew to PATH (so python3, ffmpeg, yt-dlp,
+# and their children all resolve to real binaries) and exec an explicit
+# interpreter.
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+DIR="$(cd "$(dirname "$0")" && pwd)"
+
+for py in /opt/homebrew/bin/python3 /usr/local/bin/python3 python3; do
+  if command -v "$py" >/dev/null 2>&1; then
+    exec "$py" "$DIR/rankforge.py" "$@"
+  fi
+done
+
+echo "[rankforge] no working python3 found on this system" >&2
+exit 1

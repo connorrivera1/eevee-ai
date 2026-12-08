@@ -1,0 +1,254 @@
+/*
+ * The audio widget's surface.
+ *
+ * Deliberately built from the tokens every other surface uses — `--grid-mesh`
+ * for the ground, `--frame-ink` for the bracket, the bracketed corner tags,
+ * and THE ONE EEVEE RING docked bottom-right exactly as the map docks it. A
+ * media panel with its own look would read as a different app; the reference
+ * screen has one language and this speaks it.
+ */
+
+.music-panel {
+  position: absolute;
+  z-index: 12;
+  inset: 0;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+.music-grid {
+  position: absolute;
+  inset: 0;
+  background-image: var(--grid-mesh);
+  mask-image: radial-gradient(ellipse 130% 120% at 50% 46%, #000 76%, transparent 112%);
+  -webkit-mask-image: radial-gradient(ellipse 130% 120% at 50% 46%, #000 76%, transparent 112%);
+  pointer-events: none;
+}
+
+.music-notch {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: min(460px, 44vw);
+  height: 14px;
+  fill: none;
+  stroke: var(--frame-ink);
+  stroke-width: 1;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* ─────────────────────────────────────────────────────────────── the stage */
+
+.music-stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  width: min(560px, 62vw);
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.music-eyebrow {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.26em;
+}
+
+/* The track is the one large readout on this surface, so it takes the display
+   face and the room. `min-height` holds the line so the transport below does
+   not jump when a name arrives or goes. */
+.music-track {
+  min-height: 1.3em;
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.4vw, 30px);
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.music-caption {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-text);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* ─────────────────────────────────────────────────────────── the transport */
+
+.music-transport {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.music-key {
+  display: flex;
+  width: 46px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(var(--ti-rgb) / 34%);
+  border-radius: 2px;
+  background: rgb(var(--m255) / 3%);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color 200ms ease,
+    background 200ms ease,
+    color 200ms ease;
+}
+
+.music-key svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+/* Play/pause is the one filled mark — it is the key he reaches for. */
+.music-key.is-primary svg path {
+  fill: currentcolor;
+}
+
+.music-key.is-primary {
+  width: 58px;
+  height: 46px;
+  border-color: rgb(var(--eve-core-rgb) / 52%);
+}
+
+.music-key:hover:not(:disabled) {
+  border-color: rgb(var(--eve-core-rgb) / 72%);
+  background: rgb(var(--eve-core-rgb) / 12%);
+  color: var(--eve-hot);
+}
+
+.music-key:focus-visible {
+  outline: 1px solid var(--eve);
+  outline-offset: 2px;
+}
+
+/* Disabled is dim but still legible, and still says what it is. A control
+   that vanishes when it cannot act leaves the owner wondering where it went. */
+.music-key:disabled {
+  border-color: rgb(var(--ti-rgb) / 16%);
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+}
+
+.music-recheck {
+  margin-top: 2px;
+  padding: 3px 8px;
+  border: 0;
+  background: none;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  transition: color 200ms ease;
+}
+
+.music-recheck:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.music-recheck:disabled {
+  cursor: progress;
+}
+
+/* ──────────────────────────────────────────────────── the ring and the tags */
+
+.music-orb {
+  position: absolute;
+  right: 46px;
+  bottom: 74px;
+  width: min(174px, 19vh);
+  aspect-ratio: 1;
+}
+
+.music-tags {
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+}
+
+/* The way out, in the map's own idiom. Above the panel's own stacking so it
+   cannot be covered by anything this surface draws. */
+.music-exit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition: color 200ms ease;
+}
+
+.music-exit:hover {
+  color: var(--eve-hot);
+}
+
+.music-exit:focus-visible {
+  outline: 1px solid var(--eve);
+  outline-offset: 2px;
+}
+
+/* Entrance/exit: transform-only for the permanent parts, opacity reserved for
+   the transient classes, per H-D9. */
+.music-panel.is-entering .music-stage {
+  animation: music-rise 420ms ease-out backwards;
+}
+
+@keyframes music-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
+.music-panel.is-leaving {
+  animation: music-fade 240ms ease both;
+}
+
+@keyframes music-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-panel.is-entering .music-stage,
+  .music-panel.is-leaving {
+    animation: none;
+  }
+}

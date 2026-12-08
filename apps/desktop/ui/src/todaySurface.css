@@ -1,0 +1,507 @@
+/*
+ * The Today surface — the owner's morning board, in the paper livery.
+ *
+ * White + blue paper, same grammar as the chat and crew tabs: the canvas
+ * wash, the fine grid mesh, panels on the token ladder, facet cuts on two
+ * opposite corners only. No colour in this file is hardcoded; everything
+ * resolves through styles.css tokens so a livery change never edits this
+ * sheet.
+ */
+
+.today-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  /* Own padding, full bleed. The bottom clearance keeps the dock and the
+     174px orb pinned bottom-right on this view off the content. */
+  padding: 30px 38px 150px;
+  overflow: hidden;
+  color: var(--text);
+  background:
+    radial-gradient(70% 80% at 30% 40%, rgb(var(--eve-core-rgb) / 6%), transparent 72%),
+    var(--canvas);
+  font-family: var(--font-mono);
+}
+
+.today-surface::before {
+  position: absolute;
+  inset: 0;
+  background-image: var(--grid-mesh);
+  content: "";
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+/* The mesh pseudo is positioned; lift the in-flow content above it. */
+.today-surface > * {
+  position: relative;
+}
+
+/* ── Header chrome ─────────────────────────────────────────────────── */
+
+.today-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.today-head-title {
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.today-head-read {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today-head-clock {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.16em;
+}
+
+/* The way out lives on the surface itself, never only in the dock. */
+.today-exit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  transition: color var(--dur-quick) var(--ease-hud);
+}
+
+.today-exit:hover {
+  color: rgb(var(--eve-mid-rgb) / 96%); /* not var(--accent): the shell re-pins it per presence state */
+}
+
+.today-exit:focus-visible {
+  outline: 1px solid rgb(var(--eve-core-rgb) / 72%);
+  outline-offset: 2px;
+}
+
+/* ── Headline strip ────────────────────────────────────────────────── */
+
+.today-strip {
+  --cut: 10px;
+  --cut-run: 18px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 18px 26px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--glass-shadow);
+  clip-path: var(--facet);
+}
+
+.today-strip-lead {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.today-date {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Her one-line read of the day, in the rich dark blue — her voice, not chrome. */
+.today-headline {
+  color: rgb(var(--eve-mid-rgb) / 78%);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.today-headline.is-missing {
+  color: var(--text-tertiary);
+  font-weight: 400;
+}
+
+.today-progress {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.today-progress-figure {
+  color: var(--text);
+  font-size: 33px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.today-progress-figure em {
+  color: var(--text-tertiary);
+  font-size: 19px;
+  font-style: normal;
+  font-weight: 300;
+}
+
+.today-progress-label {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ── Ignition — the one primary control on this surface ────────────── */
+
+.today-ignition {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+/* clip-path clips outer shadow, so the glow rides a wrapper (H-D lesson
+   recorded at .cut-panel in styles.css). */
+.today-ignite {
+  display: inline-block;
+  box-shadow: var(--glow-accent);
+}
+
+.today-approve {
+  --cut: 7px;
+  --cut-run: 12px;
+  padding: 12px 26px;
+  border: 1px solid rgb(var(--eve-core-rgb) / 52%);
+  background: rgb(var(--eve-core-rgb) / 14%);
+  /* The rich blue, not var(--accent): the shell re-pins --accent per
+     presence state, and the one ignition control must not dim with it.
+     --eve-mid flips to the glow under the dark scope, so this label is
+     ink on paper and light on navy without a mode branch. */
+  color: rgb(var(--eve-mid-rgb) / 96%);
+  clip-path: var(--facet);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  transition:
+    background var(--dur-quick) var(--ease-hud),
+    color var(--dur-quick) var(--ease-hud);
+}
+
+.today-approve:hover:not(:disabled) {
+  background: rgb(var(--eve-core-rgb) / 24%);
+}
+
+.today-approve:focus-visible {
+  outline: 1px solid rgb(var(--eve-core-rgb) / 72%);
+  outline-offset: 2px;
+}
+
+.today-approve:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.today-ignite-note {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* After ignition the slot carries the fact instead of the control. */
+.today-approved {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ── The two-lane board ────────────────────────────────────────────── */
+
+.today-board {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  min-height: 0;
+}
+
+.today-lane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--glass-shadow);
+}
+
+.today-lane-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.today-lane-head em {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+.today-lane-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  overflow: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.today-lane-empty {
+  padding: 24px 18px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+/* ── Item cards ────────────────────────────────────────────────────── */
+
+.today-item {
+  --cut: 5px;
+  --cut-run: 9px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: var(--panel-soft);
+  clip-path: var(--facet);
+  transition:
+    background var(--dur-quick) var(--ease-hud),
+    border-color var(--dur-quick) var(--ease-hud),
+    opacity var(--dur-quick) var(--ease-hud);
+}
+
+.today-item-rank {
+  flex: none;
+  width: 22px;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+
+.today-item-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.today-item-title {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* The why sentence she wrote for the item. */
+.today-item-why {
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.today-item-both {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--line-strong);
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.today-item-status {
+  flex: none;
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Item states — each one reads distinctly at a glance. */
+
+.today-item.is-approved {
+  border-color: rgb(var(--eve-core-rgb) / 34%);
+}
+
+.today-item.is-approved .today-item-status {
+  color: rgb(var(--eve-mid-rgb) / 96%); /* not var(--accent): the shell re-pins it per presence state */
+}
+
+/* In work: the lit card — her light, kept inset so the clip keeps it. */
+.today-item.is-in-progress {
+  border-color: var(--line-hot);
+  background: rgb(var(--eve-core-rgb) / 9%);
+  box-shadow: inset 0 0 26px rgb(var(--eve-core-rgb) / 10%);
+}
+
+.today-item.is-in-progress .today-item-rank,
+.today-item.is-in-progress .today-item-status {
+  color: rgb(var(--eve-mid-rgb) / 96%); /* not var(--accent): the shell re-pins it per presence state */
+}
+
+.today-item.is-done .today-item-title {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.today-item.is-done .today-item-status {
+  color: rgb(var(--ok-rgb));
+}
+
+.today-item.is-dropped {
+  opacity: 0.42;
+}
+
+/* ── Honest states: no plan / drafting / empty draft ───────────────── */
+
+.today-state {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px;
+  text-align: center;
+}
+
+.today-state-tag {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.today-state p {
+  max-width: 520px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+
+.today-state.is-drafting .today-state-tag {
+  color: rgb(var(--eve-mid-rgb) / 96%); /* not var(--accent): the shell re-pins it per presence state */
+  animation: today-breathe 1.4s ease-in-out infinite;
+}
+
+@keyframes today-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ── Provenance ────────────────────────────────────────────────────── */
+
+.today-provenance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+/* ── Assembly ──────────────────────────────────────────────────────── */
+
+.today-surface.is-entering > * {
+  animation: today-assemble var(--dur-view) var(--ease-hud) both;
+}
+
+.today-surface.is-entering > :nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.today-surface.is-entering > :nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.today-surface.is-entering > :nth-child(4) {
+  animation-delay: 180ms;
+}
+
+@keyframes today-assemble {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-surface.is-entering > *,
+  .today-surface .today-state.is-drafting .today-state-tag {
+    animation: none;
+  }
+}

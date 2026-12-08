@@ -1,0 +1,61 @@
+{
+  "topic": "Ranking Funniest Pranks Ever",
+  "reviewed_at": "2026-07-25T05:02:29Z",
+  "review_policy": {
+    "earliest_upload_date": "2025-07-25",
+    "minimum_humor_score": 7,
+    "unique_creators": true,
+    "live_tested_platforms": [
+      "youtube",
+      "reddit"
+    ],
+    "rights": "private review only until a license or creator permission is recorded"
+  },
+  "candidates": [
+    {
+      "url": "https://www.youtube.com/watch?v=RbcPK4yAdHU",
+      "label": "TINY MAILBOX",
+      "humor_score": 9.2,
+      "curation_reason": "The mailman notices the absurdly tiny box, gets the conveniently placed ladder, and reacts while the creators struggle not to laugh.",
+      "rights_status": "private_review_only",
+      "segment_start": 539.5,
+      "peak_seconds": 542.4
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=7liXnw9LA9o",
+      "label": "CAT AT DOG SHOW",
+      "humor_score": 9.0,
+      "curation_reason": "After the cat refuses the agility course, Max runs it himself in front of the dog-show audience.",
+      "rights_status": "private_review_only",
+      "segment_start": 734.2,
+      "peak_seconds": 737.2
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=ZT_ptXVrjBQ",
+      "label": "FAKE McDRIVE-THRU",
+      "humor_score": 8.4,
+      "curation_reason": "A real employee calmly identifies Niko as the fake employee while both are visible in the same drive-through reaction shot.",
+      "rights_status": "private_review_only",
+      "segment_start": 306.5,
+      "peak_seconds": 309.2
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=UCN569Pb-gk",
+      "label": "CLOWN SECURITY",
+      "humor_score": 7.6,
+      "curation_reason": "A clown-costumed security guard unexpectedly greets a resident during the package-thief bait setup.",
+      "rights_status": "private_review_only",
+      "segment_start": 925.7,
+      "peak_seconds": 928.8
+    },
+    {
+      "url": "https://www.reddit.com/r/ContagiousLaughter/comments/1qefyg4/prank_on_grandma/",
+      "label": "MILK CUP TRAP",
+      "humor_score": 8.0,
+      "curation_reason": "She lifts the rigged cup, milk spills across the counter, and she chases the prankster with rapid-fire slaps while he laughs.",
+      "rights_status": "private_review_only",
+      "segment_start": 22.8,
+      "peak_seconds": 25.8
+    }
+  ]
+}

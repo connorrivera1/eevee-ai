@@ -1,0 +1,1136 @@
+/*
+ * The briefing stage was written against Apple's system idiom — SF Pro/SF Mono
+ * stacks, four hand-mixed pastel status hexes and squircle radii — and never
+ * adopted the app's own system. Everything below now derives from the tokens in
+ * styles.css, so a change to Eevee's light or to the semantic triple reaches
+ * this file too instead of leaving it drifting a shade off every other panel.
+ *
+ * The four `--spatial-*` accent names are kept even though `--spatial-cyan` now
+ * holds amethyst: they are local to this file (nothing in the .tsx reads them),
+ * they are the seam where the old palette entered, and renaming them would put
+ * churn in ~20 rules for no behaviour. Read them as roles, not hues:
+ * cyan = Eevee's ink, green/amber/red = up/warning/down.
+ */
+.spatial-briefing-stage {
+  --spatial-text: rgb(var(--m255));
+  /* Titanium, like the app's own text ladder: the stage reached the livery
+     only indirectly through --spatial-cyan and every label on it drew as
+     white-at-alpha, i.e. neutral grey on black. */
+  --spatial-text-secondary: rgb(var(--ti-bright-rgb) / 90%);
+  --spatial-text-tertiary: rgb(var(--ti-rgb) / 82%);
+  --spatial-cyan: var(--eve-ink);
+  --spatial-green: var(--up);
+  --spatial-amber: var(--warning);
+  --spatial-red: var(--dn);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 540px;
+  overflow: hidden;
+  color: var(--spatial-text);
+  font-family: var(--font-text);
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.spatial-briefing-stage.is-empty {
+  visibility: hidden;
+}
+
+.spatial-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  margin: -1px;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.spatial-briefing-title {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  z-index: 5;
+  width: min(38vw, 420px);
+  opacity: 0.72;
+  animation: spatial-title-enter 420ms cubic-bezier(0.2, 0.78, 0.25, 1)
+    both;
+}
+
+/* Wakandan display face — pure uppercase, no digits. See the @font-face note in
+   styles.css for why that restriction is the font's own and not a preference.
+   Safe here because both strings come from a closed, locally authored set:
+   `sceneLabel()` in SpatialScene.tsx and the `kindLabel` literals in
+   schedule/routeMapPresentation.ts, none of which contain a numeral (the wire
+   parser refuses kindLabel outright, so a plan cannot inject one). If a future
+   label needs a digit, that label has to drop back to var(--font-display).
+   12px is the floor: below it the substituted caps stop reading as letters, so
+   this went up from 10.5px rather than staying put. The wider tracking is the
+   face's own requirement — its geometry needs air to separate. */
+.spatial-briefing-title > span,
+.spatial-scene-eyebrow {
+  display: block;
+  color: var(--spatial-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 620;
+  letter-spacing: 0.18em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.spatial-briefing-title h2 {
+  max-width: 15ch;
+  margin: 6px 0 7px;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 3.2vw, 38px);
+  font-weight: 540;
+  /* -0.035em was SF Pro Display tracking; Exo is a narrower techno face that
+     already sets tight, and at that value the counters start to close at 38px.
+     -0.012em matches the house display heading in styles.css. */
+  letter-spacing: -0.012em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.spatial-briefing-title time {
+  color: var(--spatial-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.spatial-connection-field {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.spatial-connection path {
+  fill: none;
+  stroke: rgb(var(--m255) / 20%);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+  transition:
+    stroke 320ms ease,
+    opacity 320ms ease;
+}
+
+.spatial-connection circle {
+  fill: rgb(var(--m255) / 74%);
+  filter: drop-shadow(0 0 5px rgb(var(--m255) / 42%));
+}
+
+.spatial-connection.is-muted {
+  opacity: 0.28;
+}
+
+.spatial-connection.is-dominant path {
+  stroke: rgb(var(--m255) / 44%);
+}
+
+.spatial-connection.is-exiting {
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+
+.spatial-core-anchor {
+  position: absolute;
+  top: 49.2%;
+  left: 50%;
+  z-index: 1;
+  width: 2px;
+  height: 2px;
+  transform: translate(-50%, -50%);
+}
+
+.spatial-core-anchor::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(150px, 18vw, 250px);
+  aspect-ratio: 1;
+  content: "";
+  background: radial-gradient(
+    circle,
+    rgb(var(--eve-core-rgb) / 12%),
+    rgb(var(--eve-deep-rgb) / 6%) 45%,
+    transparent 72%
+  );
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.spatial-core-anchor > span {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  /* The anchor is the stage's one lit core: scarlet, and without the white
+     bloom that made it a neon dot. */
+  background: rgb(var(--eve-core-rgb));
+  border-radius: 50%;
+  box-shadow: none;
+  transform: translate(-50%, -50%);
+}
+
+.spatial-scene {
+  position: absolute;
+  z-index: 4;
+  top: var(--spatial-anchor-y);
+  left: var(--spatial-anchor-x);
+  box-sizing: border-box;
+  color: var(--spatial-text);
+  transform: translate(-50%, -50%);
+}
+
+.spatial-scene--process_health {
+  --spatial-anchor-x: 73%;
+  --spatial-anchor-y: 28%;
+}
+
+.spatial-scene--goal_progress {
+  --spatial-anchor-x: 27%;
+  --spatial-anchor-y: 60%;
+}
+
+.spatial-scene--evidence_card {
+  --spatial-anchor-x: 73.5%;
+  --spatial-anchor-y: 72%;
+}
+
+.spatial-scene--evidence_card.is-dominant {
+  --spatial-anchor-y: 52%;
+}
+
+.spatial-scene.is-dominant {
+  width: clamp(330px, 32vw, 440px);
+  max-width: calc(50vw - 38px);
+  padding: 22px 24px 23px;
+  background:
+    radial-gradient(
+      circle at 28% 0%,
+      rgb(var(--m247) / 11%),
+      transparent 45%
+    ),
+    linear-gradient(145deg, rgb(var(--m22) / 80%), rgb(var(--m12) / 62%));
+  border: 0;
+  /*
+   * Faceted, not squircled: the same 7:4 cut as `.cut-panel` in styles.css,
+   * spelled out rather than composed because the class lives on the markup and
+   * the markup is not mine to touch. Keep the two in step — if `--cut`/
+   * `--cut-run` move, this moves with them, since it reads the same vars.
+   *
+   * The 0 30px 86px lift went with it: clip-path clips outer box-shadow, and
+   * `.spatial-scene` IS the article, so there is no wrapper to hang the drop on
+   * without changing the markup. Separation from the wash now comes from the
+   * inset rim + sheen below, which survive clipping, and from the backdrop
+   * blur's own contrast break at the edge.
+   *
+   * The rim is an inset ring rather than the border-box gradient underlay the
+   * `.cut-panel` note recommends, because this panel's body layers are
+   * translucent glass: a full-bleed underlay would bleed amethyst through the
+   * whole card, not just its edge. The trade-off is the same either way — the
+   * two cut diagonals come out unstroked.
+   */
+  border-radius: 0;
+  clip-path: polygon(
+    var(--cut-run) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut-run)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--eve-core-rgb) / 16%),
+    inset 0 0 40px rgb(var(--eve-core-rgb) / 6%),
+    inset 0 1px rgb(var(--m255) / 10%),
+    inset 0 -1px rgb(var(--m114) / 8%);
+  backdrop-filter: blur(24px) saturate(1.12);
+  -webkit-backdrop-filter: blur(24px) saturate(1.12);
+  animation: spatial-scene-emerge 420ms cubic-bezier(0.18, 0.76, 0.2, 1)
+    both;
+  pointer-events: auto;
+}
+
+.spatial-scene.is-dominant::before {
+  position: absolute;
+  top: 0;
+  right: 18%;
+  left: 10%;
+  height: 1px;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--m255) / 28%),
+    transparent
+  );
+}
+
+.spatial-scene.is-compact {
+  display: flex;
+  width: 168px;
+  min-height: 58px;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+  color: var(--spatial-text-secondary);
+  font: inherit;
+  text-align: left;
+  background: rgb(var(--m16) / 32%);
+  border: 0;
+  /* Same facet as the dominant card, at the same cut — a dormant node is the
+     same crystal seen small, not a different shape. Its 0 14px 44px drop is
+     gone for the reason the dominant card's is: clip-path clips outer shadow,
+     and these nodes sit at opacity 0.32 where a drop was doing almost nothing
+     anyway. */
+  border-radius: 0;
+  clip-path: polygon(
+    var(--cut-run) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut-run)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  box-shadow: inset 0 1px rgb(var(--m255) / 6%);
+  opacity: 0.32;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  cursor: pointer;
+  animation: spatial-node-settle 360ms cubic-bezier(0.2, 0.72, 0.28, 1)
+    both;
+  pointer-events: auto;
+  transition:
+    opacity 180ms ease,
+    background-color 180ms ease,
+    transform 220ms ease;
+}
+
+.spatial-scene.is-compact:hover,
+.spatial-scene.is-compact:focus-visible {
+  background: rgb(var(--m24) / 58%);
+  opacity: 0.68;
+  outline: none;
+  transform: translate(-50%, -50%) scale(1.025);
+}
+
+/* The focus ring moved INSIDE the box. It has to: clip-path clips an outline
+   and an outer box-shadow alike, so the old `0 0 0 2px` ring — and any outline
+   put back in its place — would be cut away entirely on a faceted node and the
+   keyboard user would get no indicator at all. An inset ring is painted with
+   the background and survives. Ink rather than white so it reads as Eevee's
+   focus and not a system default. */
+.spatial-scene.is-compact:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--eve-ink-rgb) / 88%),
+    inset 0 1px rgb(var(--m255) / 6%);
+}
+
+.spatial-scene.is-compact.is-exiting {
+  animation: spatial-scene-exit 620ms cubic-bezier(0.55, 0, 0.86, 0.32)
+    both;
+}
+
+.spatial-scene-node-light {
+  position: relative;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  background: var(--spatial-amber);
+  border-radius: 50%;
+  /* The glow has to be spelled from the same triple the fill comes from —
+     currentColor here is the node's TEXT colour, not its background. Left as
+     raw hex it silently kept glowing the old pastel around a token-coloured
+     dot. */
+  box-shadow: 0 0 14px rgb(var(--warn-rgb) / 38%);
+}
+
+.spatial-scene-node-light.is-confirmed {
+  background: var(--spatial-green);
+  box-shadow: 0 0 14px rgb(var(--ok-rgb) / 38%);
+}
+
+.spatial-scene-node-light.is-rejected {
+  background: var(--spatial-red);
+  box-shadow: 0 0 14px rgb(var(--fault-rgb) / 38%);
+}
+
+.spatial-scene-node-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.spatial-scene-node-copy > span {
+  overflow: hidden;
+  color: var(--spatial-text-tertiary);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spatial-scene-node-copy strong {
+  overflow: hidden;
+  color: var(--spatial-text-secondary);
+  font-size: 13px;
+  font-weight: 570;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spatial-scene-header {
+  position: relative;
+  padding-right: 72px;
+  margin-bottom: 16px;
+}
+
+.spatial-scene-header h3 {
+  max-width: 22ch;
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 570;
+  /* Loosened from -0.022em with the face change — see the h2 above. */
+  letter-spacing: -0.012em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.spatial-scene-header > .spatial-verification {
+  position: absolute;
+  top: 1px;
+  right: 0;
+}
+
+.spatial-verification {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--spatial-amber);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 560;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.spatial-verification::before {
+  width: 5px;
+  height: 5px;
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 9px currentColor;
+}
+
+.spatial-verification.is-confirmed {
+  color: var(--spatial-green);
+}
+
+.spatial-verification.is-rejected {
+  color: var(--spatial-red);
+}
+
+.spatial-scene-content {
+  color: var(--spatial-text-secondary);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.spatial-scene-lede {
+  max-width: 38ch;
+  margin: 0;
+  color: rgb(var(--m255) / 88%);
+  font-size: 16px;
+  font-weight: 440;
+  line-height: 1.45;
+}
+
+.spatial-scene-meta {
+  margin: 10px 0 0;
+  color: var(--spatial-text-tertiary);
+  font-size: 12px;
+}
+
+.spatial-signal-list {
+  display: grid;
+  gap: 11px;
+  padding: 0;
+  margin: 18px 0 0;
+  list-style: none;
+}
+
+.spatial-signal-list li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+
+.spatial-signal-dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  background: var(--spatial-amber);
+  border-radius: 50%;
+  box-shadow: 0 0 9px rgb(var(--warn-rgb) / 28%);
+}
+
+.spatial-signal-list li.is-healthy .spatial-signal-dot {
+  background: var(--spatial-green);
+  box-shadow: 0 0 9px rgb(var(--ok-rgb) / 28%);
+}
+
+.spatial-signal-list li.is-unhealthy .spatial-signal-dot {
+  background: var(--spatial-red);
+  box-shadow: 0 0 9px rgb(var(--fault-rgb) / 28%);
+}
+
+.spatial-signal-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.spatial-signal-copy strong {
+  color: rgb(var(--m255) / 88%);
+  font-size: 15px;
+  font-weight: 570;
+}
+
+.spatial-signal-copy > span {
+  color: var(--spatial-text-tertiary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.spatial-progress-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.spatial-progress-summary > span {
+  flex: 0 0 auto;
+  color: var(--spatial-amber);
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.spatial-progress-track {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  margin: 17px 0 18px;
+  background: rgb(var(--m255) / 10%);
+  /* Square, not faceted and not a pill. The track is 3px tall: the 8px/14px cut
+     is deeper than the bar is high, so a facet would eat the whole left end and
+     take a bite out of the fill with it, and the 999px pill it replaces was
+     rounding a 3px box by 1.5px — invisible at any zoom this ships at. A hard
+     bar is also what the rest of the app's meters are. `> span` inherits this
+     radius, so the fill squares off with the track. */
+  border-radius: 0;
+}
+
+.spatial-progress-track > span {
+  display: block;
+  height: 100%;
+  /* A solid scarlet fill, hard-edged. It was a two-hue gradient under a 12px
+     white bloom, which on a 3px bar is four times the bar's own height. */
+  background: rgb(var(--eve-core-rgb));
+  border-radius: inherit;
+  box-shadow: none;
+  transition: width 360ms cubic-bezier(0.22, 0.7, 0.28, 1);
+}
+
+.spatial-current-step {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 15px;
+}
+
+.spatial-current-step > span {
+  color: var(--spatial-text-tertiary);
+  font-size: 11px;
+}
+
+.spatial-current-step strong {
+  color: rgb(var(--m255) / 86%);
+  font-size: 15px;
+  font-weight: 560;
+  text-transform: capitalize;
+}
+
+.spatial-details {
+  margin-top: 14px;
+  color: var(--spatial-text-secondary);
+  font-size: 13px;
+}
+
+.spatial-details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--spatial-text-secondary);
+  cursor: pointer;
+  list-style: none;
+  pointer-events: auto;
+}
+
+.spatial-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.spatial-details summary::after {
+  content: "›";
+  color: var(--spatial-cyan);
+  font-size: 17px;
+  line-height: 1;
+  transition: transform 160ms ease;
+}
+
+.spatial-details[open] summary::after {
+  transform: rotate(90deg);
+}
+
+.spatial-details ol,
+.spatial-details ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.spatial-details li {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.spatial-details li > span {
+  display: grid;
+  gap: 2px;
+}
+
+.spatial-details li strong {
+  color: rgb(var(--m255) / 82%);
+  font-size: 12px;
+  font-weight: 570;
+  text-transform: capitalize;
+}
+
+.spatial-details li small {
+  color: var(--spatial-text-tertiary);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.spatial-details li em {
+  color: var(--spatial-text-tertiary);
+  font-size: 11px;
+  font-style: normal;
+  text-transform: capitalize;
+}
+
+.spatial-stage-state {
+  width: 5px;
+  height: 5px;
+  margin-top: 6px;
+  background: var(--spatial-amber);
+  border-radius: 50%;
+}
+
+.spatial-stage-state.is-passed {
+  background: var(--spatial-green);
+}
+
+.spatial-stage-state.is-failed {
+  background: var(--spatial-red);
+}
+
+.spatial-text-action {
+  padding: 0;
+  margin-top: 12px;
+  color: var(--spatial-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.spatial-text-action.is-destructive {
+  color: var(--spatial-red);
+}
+
+.spatial-evidence-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  color: var(--spatial-text-tertiary);
+  font-size: 12px;
+}
+
+.spatial-primary-evidence {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  margin: 12px 0 0;
+  border-top: 1px solid rgb(var(--m255) / 8%);
+  border-bottom: 1px solid rgb(var(--m255) / 8%);
+}
+
+.spatial-primary-evidence > div {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.spatial-primary-evidence dt,
+.spatial-primary-evidence dd {
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.spatial-primary-evidence dt {
+  color: var(--spatial-text-tertiary);
+}
+
+.spatial-primary-evidence dd {
+  color: rgb(var(--m255) / 78%);
+}
+
+.spatial-evidence .spatial-details li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.spatial-supporting-view {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.spatial-supporting-view button {
+  padding: 7px 11px;
+  color: rgb(var(--m255) / 90%);
+  font: inherit;
+  font-size: 12px;
+  background: rgb(var(--m233) / 12%);
+  border: 0;
+  /* A chip is ~28px tall, so it takes the facet at half scale — 7:4 still, the
+     lattice's slope, just sized so the cut is a corner and not the whole end.
+     Local vars rather than hard numbers so the ratio survives an edit. */
+  --cut: 4px;
+  --cut-run: 7px;
+  border-radius: 0;
+  clip-path: polygon(
+    var(--cut-run) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut-run)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  box-shadow: inset 0 1px rgb(var(--m255) / 8%);
+  cursor: pointer;
+}
+
+.spatial-supporting-view button:hover,
+.spatial-supporting-view button:focus-visible,
+.spatial-text-action:hover,
+.spatial-text-action:focus-visible {
+  color: rgb(var(--m255));
+}
+
+/* The chip's hover affordance was the outline that the rule above used to draw
+   on hover as well as focus. Outlines cannot survive its clip-path, so the
+   affordance moves into the fill — same signal, one that the facet keeps. */
+.spatial-supporting-view button:hover {
+  background: rgb(var(--m233) / 20%);
+}
+
+/* Two focus indicators, because the two controls clip differently. The chip is
+   clipped, so its ring must be inset or clip-path erases it (an `outline` is
+   clipped too — this is not a box-shadow-only problem). The text action has no
+   clip and stays on a real outline, which is the better indicator where it can
+   be used: it sits outside the glyphs instead of over them. */
+.spatial-supporting-view button:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--eve-ink-rgb) / 88%),
+    inset 0 1px rgb(var(--m255) / 8%);
+}
+
+.spatial-text-action:focus-visible {
+  outline: 2px solid rgb(var(--eve-ink-rgb) / 62%);
+  outline-offset: 2px;
+}
+
+.spatial-supporting-view > span {
+  color: var(--spatial-text-tertiary);
+  font-size: 12px;
+}
+
+.spatial-supporting-view p {
+  flex-basis: 100%;
+  max-width: 38ch;
+  margin: 2px 0 0;
+  color: var(--spatial-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.spatial-briefing-stage.is-exiting .spatial-briefing-title {
+  animation: spatial-title-exit 360ms ease both;
+}
+
+.spatial-briefing-stage.is-paused .spatial-connection circle {
+  animation-play-state: paused;
+}
+
+@keyframes spatial-title-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes spatial-title-exit {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes spatial-scene-emerge {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translate(-50%, -50%) scale(0.72);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes spatial-node-settle {
+  from {
+    opacity: 0.74;
+    transform: translate(-50%, -50%) scale(1.22);
+  }
+
+  to {
+    opacity: 0.32;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes spatial-scene-exit {
+  from {
+    opacity: 0.32;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  to {
+    top: 49.2%;
+    left: 50%;
+    opacity: 0;
+    filter: blur(5px);
+    transform: translate(-50%, -50%) scale(0.34);
+  }
+}
+
+@media (max-width: 900px) {
+  .spatial-briefing-stage {
+    min-height: 500px;
+  }
+
+  .spatial-briefing-title {
+    top: 8px;
+    left: 12px;
+    width: calc(100% - 24px);
+  }
+
+  .spatial-briefing-title h2 {
+    max-width: 20ch;
+    font-size: 32px;
+  }
+
+  .spatial-briefing-title time {
+    display: none;
+  }
+
+  .spatial-scene.is-dominant {
+    --spatial-anchor-x: 50%;
+    --spatial-anchor-y: 30%;
+    width: min(420px, calc(100% - 32px));
+    max-width: none;
+  }
+
+  .spatial-scene.is-compact {
+    width: 146px;
+  }
+
+  .spatial-scene--process_health.is-compact {
+    --spatial-anchor-x: 75%;
+    --spatial-anchor-y: 70%;
+  }
+
+  .spatial-scene--goal_progress.is-compact {
+    --spatial-anchor-x: 25%;
+    --spatial-anchor-y: 70%;
+  }
+
+  .spatial-scene--evidence_card.is-compact {
+    --spatial-anchor-x: 50%;
+    --spatial-anchor-y: 82%;
+  }
+
+  .spatial-scene--evidence_card.is-dominant {
+    --spatial-anchor-y: 34%;
+  }
+
+  .spatial-connection-field {
+    opacity: 0.55;
+  }
+}
+
+@media (max-height: 720px) {
+  .spatial-briefing-title h2 {
+    font-size: 32px;
+  }
+
+  .spatial-scene.is-dominant {
+    padding: 18px 20px 19px;
+  }
+
+  .spatial-details[open] {
+    max-height: 126px;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+
+  .spatial-details[open]::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spatial-briefing-title,
+  .spatial-scene.is-dominant,
+  .spatial-scene.is-compact,
+  .spatial-scene.is-compact.is-exiting {
+    animation-duration: 100ms;
+    animation-name: spatial-opacity-only;
+  }
+
+  .spatial-connection circle {
+    display: none;
+  }
+
+  .spatial-connection path,
+  .spatial-details summary::after,
+  .spatial-progress-track > span,
+  .spatial-scene.is-compact {
+    transition-duration: 100ms;
+    transition-property: opacity;
+  }
+}
+
+@keyframes spatial-opacity-only {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── Route map scene ────────────────────────────────────────────────── */
+
+/* The timeline scene, which had no anchor at all.
+   `.spatial-scene` positions every card entirely from these two properties with
+   no fallback, so with both undefined `top`/`left` compute to `auto`, the card
+   lands at the stage's top-left, `translate(-50%, -50%)` pulls it further up
+   and left, and `overflow: hidden` clips it. Saying "what's scheduled" put the
+   answer three-quarters off the corner, over the briefing title.
+   26.8% / 26.1% is where the connection path for `timeline` already ends —
+   `SpatialBriefingStage.tsx` draws "M 500 305 C 430 245, 372 196, 268 162" —
+   and every other type's path ends within 0.3% of its own anchor. */
+.spatial-scene--timeline {
+  --spatial-anchor-x: 26.8%;
+  --spatial-anchor-y: 26.1%;
+}
+
+.spatial-scene--timeline.is-dominant {
+  --spatial-anchor-x: 50%;
+  --spatial-anchor-y: 52%;
+}
+
+.spatial-scene--route_map {
+  --spatial-anchor-x: 50%;
+  --spatial-anchor-y: 78%;
+}
+
+.spatial-scene--route_map.is-dominant {
+  --spatial-anchor-x: 50%;
+  --spatial-anchor-y: 52%;
+  width: clamp(360px, 42vw, 560px);
+}
+
+.route-map-svg {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 50% 42%,
+      rgb(var(--m76) / 16%),
+      transparent 68%
+    ),
+    linear-gradient(180deg, rgb(var(--m12) / 88%), rgb(var(--m8) / 92%));
+  /* The map plate takes the panel-scale facet like everything else. Safe to
+     clip here: the plate carries inset shadows only, and the `<svg>` is a
+     replaced element with a real CSS box, so the polygon resolves against its
+     border box rather than the SVG user-unit viewBox. */
+  border-radius: 0;
+  clip-path: polygon(
+    var(--cut-run) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut-run)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  box-shadow:
+    inset 0 1px rgb(var(--m255) / 7%),
+    inset 0 0 34px rgb(var(--m28) / 55%);
+}
+
+.route-map-zoom,
+.route-map-node {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform 1800ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.route-map-zoom {
+  will-change: transform;
+}
+
+.route-map-graticule line {
+  stroke: rgb(var(--m255) / 9%);
+  stroke-width: 0.6;
+}
+
+.route-map-land {
+  fill: rgb(var(--m255) / 5%);
+  stroke: rgb(var(--m255) / 26%);
+  stroke-width: 0.8;
+  filter: drop-shadow(0 0 1.4px rgb(var(--m255) / 30%));
+}
+
+.route-map-link {
+  stroke: rgb(var(--m255) / 34%);
+  stroke-width: 0.9;
+  stroke-dasharray: 3 3;
+  filter: drop-shadow(0 0 2px rgb(var(--m255) / 40%));
+}
+
+.route-map-dot {
+  fill: rgb(var(--m255) / 96%);
+  filter: drop-shadow(0 0 3px rgb(var(--m255) / 62%));
+}
+
+.route-map-node.is-focus .route-map-dot {
+  fill: rgb(var(--m255));
+  filter: drop-shadow(0 0 5px rgb(var(--m255) / 88%));
+}
+
+.route-map-halo {
+  fill: none;
+  stroke: rgb(var(--m255) / 46%);
+  stroke-width: 0.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: route-map-pulse 2.6s ease-out infinite;
+}
+
+.route-map-node.is-focus .route-map-halo {
+  stroke: rgb(var(--m255) / 60%);
+}
+
+.route-map-callout line {
+  stroke: rgb(var(--m255) / 44%);
+  stroke-width: 0.35;
+}
+
+.route-map-label {
+  fill: var(--spatial-text);
+  font-size: 3px;
+  font-weight: 570;
+  letter-spacing: 0.01em;
+}
+
+.route-map-label-region {
+  fill: var(--spatial-text-secondary);
+  font-size: 2.2px;
+}
+
+.route-map-label-coords {
+  fill: var(--spatial-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 2px;
+  letter-spacing: 0.04em;
+}
+
+.spatial-briefing-stage.is-paused .route-map-halo,
+.spatial-route-map.is-paused .route-map-halo {
+  animation-play-state: paused;
+}
+
+@keyframes route-map-pulse {
+  from {
+    opacity: 0.75;
+    transform: scale(0.4);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-map-zoom,
+  .route-map-node {
+    transition-duration: 0ms;
+  }
+
+  .route-map-halo {
+    animation: none;
+  }
+}

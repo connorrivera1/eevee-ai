@@ -1,0 +1,141 @@
+{
+  "_why": "What each creator is actually FUNNY for, so sourcing looks for that instead of their name plus the word 'funny'. Owner instruction, 2026-08-09 and 2026-08-10: every creator is known for something specific, so a clip must show evidence of that defining format before the automatic pipeline may use it. Druski is Coulda Been Records and skits; Kai is celebrity/Fanum stream chaos; IShowSpeed is Talking Ben, barking, screaming and yelling \u2014 not generic creator compilations.",
+  "_how": "Keys are matched case-insensitively against the slot topic, longest key first, so 'Kai Cenat' wins over 'Cenat'. A creator that is NOT here is asked about once \u2014 the same judge that decides what is funny \u2014 and the answer is written back, so the roster only grows and no creator is researched twice. Hand-edit any entry freely; it is a cache, not a registry, and no code change, rebuild or retraining is involved.",
+  "_note": "Terms should name the FORMAT or SERIES people search for, not adjectives. 'coulda been records' finds clips. 'hilarious' finds nothing.",
+  "creators": {
+    "druski": [
+      "coulda been records",
+      "coulda been records audition",
+      "druski skit",
+      "druski skits compilation",
+      "druski character"
+    ],
+    "kai cenat": [
+      "kai cenat celebrity stream",
+      "kai cenat fanum",
+      "kai cenat mafiathon",
+      "kai cenat amp house",
+      "kai cenat celebrity prank"
+    ],
+    "ishowspeed": [
+      "ishowspeed talking ben",
+      "ishowspeed barking",
+      "ishowspeed screaming",
+      "ishowspeed yelling",
+      "ishowspeed rage reaction"
+    ],
+    "coryxkenshin": [
+      "coryxkenshin horror game",
+      "coryxkenshin scared",
+      "cory jump scare",
+      "coryxkenshin scary game reaction",
+      "samurai jump scares"
+    ],
+    "duke dennis": [
+      "duke dennis reaction",
+      "duke dennis amp",
+      "duke dennis 2k rage",
+      "duke dennis funny stream"
+    ],
+    "fanum": [
+      "fanum tax",
+      "fanum amp",
+      "fanum reaction",
+      "fanum stream moments"
+    ],
+    "agent00": [
+      "agent00 2k",
+      "agent00 rage",
+      "agent00 amp",
+      "agent00 stream funny"
+    ],
+    "adin ross": [
+      "adin ross stream moments",
+      "adin ross reaction",
+      "adin ross scared",
+      "adin ross funny stream"
+    ],
+    "ksi": [
+      "ksi sidemen",
+      "ksi reaction",
+      "ksi tries not to laugh",
+      "ksi funny moments sidemen"
+    ],
+    "sidemen": [
+      "sidemen sunday",
+      "sidemen tinder",
+      "sidemen charades",
+      "sidemen reacts"
+    ],
+    "mrbeast": [
+      "mrbeast challenge fails",
+      "mrbeast behind the scenes",
+      "mrbeast funny moments crew"
+    ],
+    "jynxzi": [
+      "jynxzi your funniest clips",
+      "jynxzi horrendous clips",
+      "jynxzi clips are out of control",
+      "jynxzi make jynxzi laugh",
+      "jynxzi fan mail",
+      "jynxzi streamer collab wager"
+    ],
+    "caseoh": [
+      "caseoh rage",
+      "caseoh chair",
+      "caseoh stream moments",
+      "caseoh reaction"
+    ],
+    "markiplier": [
+      "markiplier horror game",
+      "markiplier scared",
+      "markiplier try not to laugh"
+    ],
+    "deji": [
+      "deji reaction",
+      "deji sidemen",
+      "deji funny moments"
+    ],
+    "lacy": [
+      "lacy 2k",
+      "lacy rage",
+      "lacy stream moments"
+    ],
+    "jidion": [
+      "jidion prank",
+      "jidion reaction",
+      "jidion funny moments"
+    ],
+    "sketch": [
+      "sketch stream moments",
+      "sketch what's up brother",
+      "sketch reaction"
+    ],
+    "marlon": [
+      "marlon lacy",
+      "marlon streamer university",
+      "marlon stream moments",
+      "marlon 2k",
+      "marlon rage"
+    ],
+    "corykenshin": [
+      "coryxkenshin horror game",
+      "coryxkenshin scared"
+    ],
+    "ludwig": [
+      "ludwig mogul money",
+      "ludwig subathon",
+      "ludwig yard podcast",
+      "ludwig poker streams",
+      "ludwig slime collabs",
+      "ludwig qt roasts"
+    ],
+    "stackswopo": [
+      "whiteboy trolling clips",
+      "stackswopo monkey app trolling",
+      "stackswopo gta rp big brooklyn",
+      "stackswopo funny moments",
+      "stackswopo trolling clips"
+    ]
+  }
+}

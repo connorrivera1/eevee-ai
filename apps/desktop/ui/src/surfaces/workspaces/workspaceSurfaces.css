@@ -1,0 +1,303 @@
+.workspace-surface-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 31;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: clamp(28px, 5vh, 64px) clamp(24px, 5vw, 76px) 112px;
+  color: rgba(228, 249, 255, 0.94);
+  background:
+    radial-gradient(circle at 50% 15%, rgba(50, 211, 255, 0.12), transparent 38%),
+    linear-gradient(180deg, rgba(2, 10, 18, 0.98), rgba(1, 6, 12, 0.995));
+  font-family: var(--hud-font, "SFMono-Regular", Consolas, monospace);
+}
+
+.workspace-surface-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.24;
+  background-image:
+    linear-gradient(rgba(92, 221, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(92, 221, 255, 0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.workspace-topbar,
+.workspace-domain {
+  position: relative;
+  z-index: 1;
+  max-width: 1480px;
+  margin-inline: auto;
+}
+
+.workspace-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid rgba(115, 228, 255, 0.24);
+}
+
+.workspace-topbar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workspace-topbar button {
+  border: 1px solid rgba(103, 220, 255, 0.2);
+  border-radius: 2px;
+  padding: 9px 14px;
+  color: rgba(206, 241, 250, 0.68);
+  background: rgba(6, 25, 36, 0.72);
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.workspace-topbar button:hover,
+.workspace-topbar button.is-active {
+  color: #eaffff;
+  border-color: rgba(104, 229, 255, 0.72);
+  background: rgba(28, 133, 163, 0.25);
+  box-shadow: inset 0 -2px 0 rgba(107, 232, 255, 0.8);
+}
+
+.workspace-topbar .workspace-close {
+  min-width: 42px;
+  font-size: 21px;
+  line-height: 1;
+}
+
+.workspace-domain > header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 34px 0 24px;
+}
+
+.workspace-domain header p,
+.workspace-domain h2,
+.workspace-domain h3,
+.workspace-domain p {
+  margin: 0;
+}
+
+.workspace-domain header p {
+  color: rgba(111, 224, 250, 0.66);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.workspace-domain h2 {
+  margin-top: 7px;
+  font-size: clamp(24px, 3vw, 42px);
+  font-weight: 300;
+  letter-spacing: 0.02em;
+}
+
+.workspace-status {
+  max-width: 430px;
+  color: rgba(188, 240, 252, 0.72);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.workspace-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.workspace-metric,
+.workspace-panel {
+  border: 1px solid rgba(104, 220, 248, 0.16);
+  background: linear-gradient(135deg, rgba(10, 34, 48, 0.72), rgba(3, 16, 25, 0.75));
+  box-shadow: inset 0 0 32px rgba(45, 190, 225, 0.03);
+}
+
+.workspace-metric {
+  min-height: 66px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px 15px;
+}
+
+.workspace-metric span {
+  color: rgba(169, 226, 240, 0.58);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.workspace-metric strong {
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.workspace-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.workspace-panel {
+  min-height: 180px;
+  padding: 16px;
+}
+
+.workspace-panel-wide {
+  grid-column: span 2;
+}
+
+.workspace-panel h3 {
+  margin-bottom: 12px;
+  color: rgba(142, 231, 251, 0.72);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.workspace-panel h3:not(:first-child) {
+  margin-top: 22px;
+}
+
+.workspace-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  border: 0;
+  border-left: 2px solid transparent;
+  padding: 9px 10px;
+  color: rgba(229, 248, 252, 0.86);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workspace-row + .workspace-row {
+  border-top: 1px solid rgba(102, 213, 238, 0.08);
+}
+
+.workspace-row:hover,
+.workspace-row.is-selected {
+  border-left-color: #6de6ff;
+  background: rgba(65, 193, 223, 0.09);
+}
+
+.workspace-row span,
+.workspace-fact span {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.workspace-row small,
+.workspace-fact small {
+  color: rgba(172, 225, 237, 0.56);
+  font-size: 9px;
+  line-height: 1.45;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.workspace-panel > p,
+.workspace-panel li,
+.workspace-panel dt,
+.workspace-panel dd {
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.workspace-panel ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.workspace-panel dl {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.35fr) 1fr;
+  gap: 7px 14px;
+}
+
+.workspace-panel dt { color: rgba(155, 222, 237, 0.58); }
+.workspace-panel dd { margin: 0; overflow-wrap: anywhere; }
+
+.workspace-empty,
+.workspace-error {
+  color: rgba(176, 224, 236, 0.58);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.workspace-error {
+  position: relative;
+  z-index: 1;
+  max-width: 1480px;
+  margin: 18px auto;
+  padding: 12px 15px;
+  border: 1px solid rgba(255, 137, 118, 0.42);
+  color: rgba(255, 200, 188, 0.92);
+  background: rgba(87, 23, 22, 0.3);
+}
+
+.workspace-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 0;
+}
+
+.workspace-refresh {
+  margin-top: 14px;
+  border: 1px solid rgba(103, 220, 255, 0.28);
+  padding: 8px 11px;
+  color: rgba(217, 247, 253, 0.84);
+  background: rgba(16, 72, 91, 0.32);
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.workspace-code {
+  max-height: 260px;
+  margin: 0;
+  overflow: auto;
+  border: 1px solid rgba(104, 220, 248, 0.12);
+  padding: 12px;
+  color: rgba(219, 246, 252, 0.82);
+  background: rgba(0, 7, 12, 0.68);
+  font: 10px/1.55 var(--hud-font, "SFMono-Regular", Consolas, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.workspace-diff {
+  max-height: 440px;
+}
+
+@media (max-width: 820px) {
+  .workspace-surface-shell { padding-inline: 18px; }
+  .workspace-domain > header { align-items: flex-start; flex-direction: column; }
+  .workspace-status { text-align: left; }
+  .workspace-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-columns { grid-template-columns: 1fr; }
+  .workspace-panel-wide { grid-column: auto; }
+}

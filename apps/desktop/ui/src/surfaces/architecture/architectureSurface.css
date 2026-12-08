@@ -1,0 +1,231 @@
+.architecture-surface {
+  --arch-ink: #07131c;
+  --arch-panel: rgba(9, 28, 39, 0.82);
+  --arch-line: rgba(129, 215, 232, 0.26);
+  --arch-ice: #b7eff5;
+  --arch-cyan: #54c7d4;
+  --arch-amber: #e9b86a;
+  --arch-violet: #9f9af5;
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  color: #e9fbff;
+  background:
+    radial-gradient(circle at 47% 44%, rgba(40, 132, 151, 0.13), transparent 34%),
+    linear-gradient(145deg, #061019 0%, var(--arch-ink) 52%, #081823 100%);
+  overflow: hidden;
+}
+
+.architecture-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image:
+    linear-gradient(var(--arch-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--arch-line) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(circle at center, black, transparent 82%);
+}
+
+.architecture-command-rail {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2rem;
+  min-height: 88px;
+  padding: 22px 30px 18px;
+  border-bottom: 1px solid var(--arch-line);
+  background: rgba(4, 16, 24, 0.72);
+  backdrop-filter: blur(18px);
+}
+
+.architecture-kicker {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--arch-cyan);
+  font: 600 0.68rem/1.1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.architecture-command-rail h1,
+.architecture-inspector h2 {
+  margin: 0;
+  font-family: "Avenir Next Condensed", "Helvetica Neue", sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.025em;
+}
+
+.architecture-command-rail h1 { font-size: clamp(1.65rem, 3vw, 2.45rem); }
+
+.architecture-command-actions { display: flex; align-items: center; gap: 8px; }
+.architecture-command-actions button {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--arch-line);
+  border-radius: 4px;
+  color: var(--arch-ice);
+  background: rgba(25, 60, 74, 0.42);
+  font: 600 0.72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+}
+.architecture-command-actions button:hover:not(:disabled),
+.architecture-command-actions button:focus-visible { border-color: var(--arch-cyan); background: rgba(43, 103, 119, 0.48); }
+.architecture-command-actions button:focus-visible,
+.architecture-node:focus-visible { outline: 2px solid var(--arch-amber); outline-offset: 3px; }
+.architecture-command-actions button:disabled { opacity: 0.36; }
+.architecture-command-actions .architecture-dismiss { width: 34px; padding: 0; font-size: 1.25rem; }
+
+.architecture-workbench {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(150px, 0.22fr) minmax(420px, 1fr) minmax(190px, 0.28fr);
+  min-height: 0;
+}
+
+.architecture-validation-spine,
+.architecture-inspector {
+  padding: 24px;
+  background: var(--arch-panel);
+  backdrop-filter: blur(16px);
+}
+.architecture-validation-spine { border-right: 1px solid var(--arch-line); }
+.architecture-inspector { border-left: 1px solid var(--arch-line); }
+
+.validation-orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 18px;
+  border: 1px solid rgba(233, 184, 106, 0.55);
+  border-radius: 50%;
+}
+.validation-orbit::before { content: ""; width: 14px; height: 14px; border: 2px solid var(--arch-amber); border-radius: 50%; }
+.validation-orbit i { position: absolute; inset: 8px; border: 1px dashed rgba(233, 184, 106, 0.36); border-radius: 50%; }
+.validation-orbit i:nth-child(2) { inset: -6px; transform: rotate(48deg); }
+.validation-orbit i:nth-child(3) { inset: 18px; }
+.validation-orbit.passed { border-color: var(--arch-cyan); box-shadow: 0 0 24px rgba(84, 199, 212, 0.22); }
+.validation-orbit.passed::before { border-color: var(--arch-cyan); background: rgba(84, 199, 212, 0.34); }
+
+.architecture-validation-spine > strong { display: block; font-size: 0.95rem; }
+.architecture-validation-spine > small { color: rgba(205, 237, 242, 0.58); }
+.architecture-validation-spine dl,
+.architecture-inspector dl { margin: 26px 0 0; }
+.architecture-validation-spine dl div,
+.architecture-inspector dl div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--arch-line); }
+.architecture-validation-spine dt,
+.architecture-inspector dt { color: rgba(205, 237, 242, 0.54); font-size: 0.72rem; }
+.architecture-validation-spine dd,
+.architecture-inspector dd { margin: 0; font: 600 0.75rem ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: capitalize; }
+
+.architecture-canvas { position: relative; min-width: 0; overflow: hidden; }
+.architecture-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.architecture-link line { vector-effect: non-scaling-stroke; stroke: var(--arch-cyan); stroke-width: 1.2; stroke-dasharray: 2 1; filter: drop-shadow(0 0 3px rgba(84, 199, 212, 0.5)); }
+.architecture-link circle { vector-effect: non-scaling-stroke; fill: var(--arch-amber); }
+.architecture-link.is-verification line { stroke: var(--arch-violet); }
+
+.architecture-node {
+  position: absolute;
+  width: clamp(132px, 16vw, 196px);
+  min-height: 84px;
+  translate: -50% -50%;
+  padding: 12px 14px;
+  text-align: left;
+  color: #e9fbff;
+  border: 1px solid rgba(114, 202, 219, 0.34);
+  border-radius: 5px 13px 5px 5px;
+  background: linear-gradient(145deg, rgba(20, 57, 72, 0.94), rgba(7, 25, 36, 0.96));
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.25), inset 3px 0 0 rgba(84, 199, 212, 0.45);
+  touch-action: none;
+  cursor: grab;
+}
+.architecture-node:active { cursor: grabbing; }
+.architecture-node:hover { border-color: var(--arch-cyan); translate: -50% calc(-50% - 2px); }
+.architecture-node.is-selected { border-color: var(--arch-amber); box-shadow: 0 0 0 1px rgba(233, 184, 106, 0.28), 0 18px 40px rgba(0, 0, 0, 0.34); }
+.architecture-node-index { display: block; color: var(--arch-cyan); font: 600 0.58rem ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+.architecture-node strong { display: block; margin-top: 8px; font-family: "Avenir Next Condensed", "Helvetica Neue", sans-serif; font-size: 1.03rem; font-weight: 600; }
+.architecture-node small { display: -webkit-box; margin-top: 3px; overflow: hidden; color: rgba(220, 244, 248, 0.62); font-size: 0.68rem; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+.architecture-inspector h2 { margin-top: 10px; font-size: 1.55rem; }
+.architecture-inspector p,
+.architecture-empty p { color: rgba(220, 244, 248, 0.62); line-height: 1.5; }
+.architecture-inspector ul { padding-left: 1rem; color: rgba(220, 244, 248, 0.72); font-size: 0.78rem; }
+.architecture-nudge-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 20px;
+}
+.architecture-nudge-controls button {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--arch-line);
+  border-radius: 4px;
+  color: var(--arch-ice);
+  background: rgba(25, 60, 74, 0.42);
+  font: 600 0.66rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.architecture-nudge-controls button:hover,
+.architecture-nudge-controls button:focus-visible {
+  border-color: var(--arch-cyan);
+  background: rgba(43, 103, 119, 0.48);
+}
+.architecture-nudge-controls button:focus-visible { outline: 2px solid var(--arch-amber); outline-offset: 2px; }
+
+.architecture-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding: 32px; text-align: center; }
+.architecture-empty > span { color: var(--arch-cyan); font-size: 3rem; }
+.architecture-empty strong { margin-top: 10px; font-family: "Avenir Next Condensed", "Helvetica Neue", sans-serif; font-size: 1.5rem; font-weight: 500; }
+.architecture-empty p { max-width: 36ch; }
+
+.architecture-compare {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 34px;
+  background: rgba(3, 13, 20, 0.94);
+  backdrop-filter: blur(20px);
+}
+.architecture-compare > header { display: flex; align-items: start; justify-content: space-between; gap: 24px; }
+.architecture-compare h2 { margin: 5px 0 0; font: 500 clamp(1.5rem, 3vw, 2.35rem) "Avenir Next Condensed", "Helvetica Neue", sans-serif; }
+.architecture-compare > header > button { width: 36px; height: 36px; border: 1px solid var(--arch-line); color: var(--arch-ice); background: transparent; font-size: 1.3rem; }
+.architecture-alternative-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: center; }
+.architecture-alternative-grid article { min-height: 280px; padding: 22px; border: 1px solid var(--arch-line); border-radius: 5px 18px 5px 5px; background: linear-gradient(145deg, rgba(19, 55, 70, 0.88), rgba(6, 23, 33, 0.94)); }
+.architecture-alternative-grid article > span { color: var(--arch-amber); font: 600 0.72rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+.architecture-alternative-grid h3 { margin: 26px 0 8px; font: 500 1.45rem "Avenir Next Condensed", "Helvetica Neue", sans-serif; }
+.architecture-alternative-grid p { color: rgba(220, 244, 248, 0.62); }
+.architecture-alternative-grid dl { margin: 30px 0; }
+.architecture-alternative-grid dl div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--arch-line); }
+.architecture-alternative-grid dt { color: rgba(220, 244, 248, 0.54); font-size: 0.72rem; }
+.architecture-alternative-grid dd { margin: 0; font: 600 0.72rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+.architecture-alternative-grid article > button { width: 100%; min-height: 38px; border: 1px solid var(--arch-cyan); color: var(--arch-ice); background: rgba(43, 103, 119, 0.42); }
+
+@media (max-width: 860px) {
+  .architecture-workbench { grid-template-columns: 132px 1fr; }
+  .architecture-inspector { display: none; }
+  .architecture-alternative-grid { grid-template-columns: 1fr; overflow-y: auto; padding-top: 20px; }
+  .architecture-alternative-grid article { min-height: 0; }
+}
+
+@media (max-width: 620px) {
+  .architecture-command-rail { align-items: start; flex-direction: column; gap: 12px; }
+  .architecture-workbench { grid-template-columns: 1fr; }
+  .architecture-validation-spine { display: none; }
+  .architecture-node { width: 128px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .architecture-node { transition: translate 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
+  .validation-orbit i:nth-child(2) { animation: architecture-orbit 12s linear infinite; }
+  @keyframes architecture-orbit { to { transform: rotate(408deg); } }
+}

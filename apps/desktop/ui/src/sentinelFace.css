@@ -1,0 +1,1207 @@
+/*
+ * Sentinel — Eevee's two resting faces, rebuilt against the
+ * owner-supplied reel frames (exact-recreation direction, 2026-07-27).
+ *
+ * Sleep (IMG_2042): a point sphere and clock/date on bare navy, with only the
+ * page indicator beneath it. No grid, notch, dock, rail, or ring.
+ *
+ * Awake (IMG_1996/2040/2041): one luminous ring over a fine full-bleed grid
+ * with the top notch/tick band and a five-item dock. No status plates.
+ */
+
+.sentinel-face {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* ══════════════════════════════════════════════════════════ sleep canvas */
+
+/*
+ * The largest surface in the app, and until now the biggest single reason
+ * the livery did not land: it was built entirely from the achromatic ladder
+ * (--m74, --m61, --m8) — neutral grey on black, identical to any dark HUD.
+ * --eve-deep, which the palette calls "the canvas's shadow", appeared
+ * nowhere in this file.
+ *
+ * Now it is lit like the studio the reference photographs were taken in: a
+ * titanium key from above, and a deep carbon-red pool in the far corner
+ * where the car sits.
+ */
+.face-sleep,
+.face-awake {
+  /* The reference's ground: a very dark navy, lit faintly from above and
+     pooled in the far corner — plainly blue under the grid, never pure
+     black.
+
+     NO OPAQUE BASE. This stack used to close with `rgb(var(--m-navy))`, a
+     second copy of the canvas the shell is already painting underneath it —
+     which cost nothing until the shell gained a layer worth seeing. The room
+     Eevee lights when she hears him (`.voice-room`) lives down there, and an
+     opaque repaint of the canvas buried it completely: the wash rendered at
+     full strength and not one pixel of it reached the screen. The gradients
+     stay; only the redundant floor is gone, and `--canvas` still shows
+     through from the shell exactly as before. */
+  background:
+    radial-gradient(130% 100% at 50% -18%, rgb(var(--eve-core-rgb) / 5%), transparent 62%),
+    radial-gradient(90% 70% at 85% 112%, rgb(var(--eve-core-rgb) / 5%), transparent 64%);
+}
+
+/*
+ * THE RESTING GROUND (owner, 2026-08-05, with the new sleep frame).
+ *
+ * Sleep is not "the awake screen with the lights off". On that frame the
+ * ground is a real navy — light enough at the top that you can see it is
+ * blue from across the room, falling to near-black along the bottom — and
+ * the sphere sits on it with nothing else drawn but the clock, the date and
+ * the strip's registration mark.
+ *
+ * This has to be stated here rather than through `--lift`, because `--lift`
+ * is 0 on this face by design: it is the switch that puts out every ambient
+ * wash so "black screen means asleep" still reads. The sleep ground is not
+ * an ambient wash — it is this surface's own colour — so it survives the
+ * switch and everything else still goes out around it.
+ */
+/* The supplied sleep frame is intentionally bare; awake owns the grid/chrome. */
+
+/*
+ * Measured off the frame rather than felt, after two passes of tuning the
+ * sphere against a ground that was wrong.
+ *
+ * The mistake was the RELATIONSHIP. On the reference the ground is a genuine
+ * navy — around rgb(18 30 62), plainly blue, lit from above — and the sphere
+ * is only modestly brighter than it. A quiet object on a lit wall. What was
+ * here was a near-black ground with a luminous ball on it, so every attempt
+ * to make the sphere match ended up making it glow harder, which is the
+ * opposite of what the frame shows.
+ *
+ * Lift the ground and the sphere stops having to shout.
+ */
+.face-sleep {
+  background:
+    radial-gradient(120% 84% at 50% -10%, rgb(var(--eve-core-rgb) / 15%), transparent 76%),
+    linear-gradient(
+      to bottom,
+      rgb(var(--eve-deep-rgb)) 0%,
+      rgb(var(--eve-deep-rgb) / 62%) 55%,
+      rgb(var(--eve-deep-rgb) / 16%) 100%
+    );
+}
+
+/* Smaller asleep than awake. The awake box is sized so the RING lands at the
+   reference's 18.5% of screen height; the sleep sphere's point cloud is a
+   different fraction of the same box, and at 31vh it measured 23% against the
+   frame's 20%.
+
+   Re-measured off the zoomed frame (2026-08-05): the body spans 202px against
+   1060px of screen — 19.1%. (The first pass off this frame said 17.9%, having
+   put the panel's bottom edge at the desk rather than at the bezel and so
+   measuring a screen 70px too tall. Every ratio taken that way came out 6.6%
+   small. The panel runs y=440 to y=1500 in that photo.)
+
+   The canvas draws the body at 0.40 of this box, so the box wants 23.9vh. */
+.face-sleep .sentinel-orb {
+  width: min(260px, 24vh);
+}
+
+/*
+ * The resting block does not sit on the screen's middle — it sits BELOW it.
+ * On the frame the sphere's top edge is at 36.0% of screen height and the
+ * date's baseline at 69.8%, so the group is centred on 52.9%, not 50%. Two
+ * and a bit percent is small enough to argue about and large enough to see
+ * once the clock and the sphere are the right sizes: dead-centre reads as a
+ * splash screen, this reads as an object resting on a surface.
+ *
+ * Padding rather than a translate, because `justify-content: center` centres
+ * inside the CONTENT box: 5.8vh of padding moves the group down by half of
+ * it, and nothing has to be undone when the note appears or disappears.
+ */
+.face-sleep {
+  padding-top: 7vh;
+}
+
+/* Fine blueprint grid, full-bleed with only a soft corner falloff. */
+/*
+ * THE FIELD IS OFF (owner, 2026-08-04: "Get rid of this whole grid thing in
+ * the background, I don't like it. just make it pitch black.").
+ *
+ * `display: none` rather than deleting the element: the lattice, its sweeping
+ * scarlet wash (`::after` below) and the entrance are all one object, and one
+ * line turns the whole ground off — or back on — without unpicking three
+ * rules and a keyframe. `--lattice` is already `none` in styles.css; this
+ * also takes out the wash, which is what was still hazing the lower half of
+ * a screen that was supposed to be black.
+ */
+.sentinel-grid {
+  position: absolute;
+  inset: 0;
+  /* The ground mesh — see --grid-mesh in styles.css for why this is not
+     --lattice. No background-size: the gradients carry their own period. */
+  background-image: var(--grid-mesh);
+  /* The vignette held the grid only to 55% of the radius, so it was already
+     gone across most of the screen and what survived read as patches. The
+     reference is covered corner to corner, so this only takes the very
+     edge off. */
+  mask-image: radial-gradient(
+    ellipse 130% 120% at 50% 46%,
+    #000 76%,
+    transparent 112%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 130% 120% at 50% 46%,
+    #000 76%,
+    transparent 112%
+  );
+  animation: sentinel-grid-in 900ms ease both;
+}
+
+/* Sleep is the bare point-cloud frame in IMG_2042: navy, sphere, clock and
+   date. The blueprint field belongs to the awake ring screen only. */
+.face-sleep .sentinel-grid {
+  display: none;
+}
+
+/* The reel's top bracket: a hairline that dips into a centred notch. */
+.sentinel-notch {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  width: min(460px, 36vw);
+  height: 14px;
+  overflow: visible;
+  transform: translateX(-50%);
+  animation: sentinel-grid-in 700ms ease both;
+}
+
+/* Titanium, and it keeps a floor when the room goes dark. `--frame-ink`
+   drops to white/12% in the sleep scope — about rgb(38 38 38) on a 1px
+   hairline, i.e. the frame all but disappears on the first screen he sees.
+   The `--lift` term dims it with the room without ever letting it vanish. */
+.sentinel-notch path {
+  fill: none;
+  stroke: rgb(var(--ti-rgb) / calc(38% + 44% * var(--lift)));
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The traveling light packet along the bracket. The path is ~465 units, so
+   the 50-unit lit dash plus 720 of gap sweeps once and rests briefly before
+   the next pass — power moving through the frame, not a blinking frame. */
+.sentinel-notch .notch-glint,
+.map-notch .notch-glint {
+  stroke: rgb(var(--m255) / 85%);
+  stroke-dasharray: 50 720;
+  stroke-dashoffset: 770;
+  animation: notch-glint-travel 6.5s linear infinite;
+  opacity: 0.55;
+}
+
+@keyframes notch-glint-travel {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════ orb */
+
+/* One size on both faces, so sleep and the hub are the same orb.
+   Owner direction 2026-07-28: "make all the orbs a little bit bigger" —
+   every surface's ring box grew ~15% together, so the ONE-RING parity
+   between surfaces is preserved. */
+.sentinel-orb {
+  position: relative;
+  /*
+   * Measured against the reference frame rather than set by feel. There the
+   * ring's outer circle is ~18.5% of the screen's height. The ring is 60% of
+   * this box (r=30 of a 100 viewBox), so the box wants ~31vh — at 34vh the
+   * ring measured 20.4% and read oversized.
+   */
+  width: min(300px, 31vh);
+  aspect-ratio: 1;
+}
+
+.sentinel-orb-spacer {
+  pointer-events: none;
+}
+
+.sentinel-constellation {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  /* The whole instrument field drifts — one revolution in seven minutes,
+     the pace of a survey scope rather than a spinner. */
+  transform-origin: 50% 50%;
+  animation: constellation-drift 420s linear infinite;
+}
+
+@keyframes constellation-drift {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Marks breathe by SIZE, never by opacity — each carries its own calibrated
+   brightness inline, and the twinkle must not flatten that. Mixed nth-child
+   indices give a pseudo-random stagger for free. */
+.sentinel-fielddot,
+.sentinel-fieldplus {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fieldmark-breathe 5.2s ease-in-out infinite;
+}
+
+.sentinel-fielddot:nth-child(3n) {
+  animation-delay: -1.7s;
+}
+
+.sentinel-fielddot:nth-child(3n + 1) {
+  animation-delay: -3.4s;
+  animation-duration: 6.8s;
+}
+
+.sentinel-fieldplus:nth-child(2n) {
+  animation-delay: -2.6s;
+  animation-duration: 7.4s;
+}
+
+@keyframes fieldmark-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(0.72);
+  }
+}
+
+/* A faint breath of light behind the sleeping circle — no filled sphere. */
+/* ── awake: the luminous ring ─────────────────────────────────────────── */
+
+/* Sparse instrumentation scattered around the ring (awake face). */
+.sentinel-fieldtick {
+  stroke: rgb(var(--m255) / 90%);
+  stroke-width: 0.3;
+}
+
+.sentinel-fieldplus line {
+  stroke: rgb(var(--m255) / 90%);
+  stroke-width: 0.24;
+}
+
+.sentinel-fielddot {
+  fill: rgb(var(--m255) / 90%);
+}
+
+/* The awake ring dims toward white at rest and burns blue while working. */
+/* Amber is the one warm note: something here needs the owner. The ring's
+   own state colouring lives in eeveeRing.css. */
+.sentinel-attention {
+  position: absolute;
+  top: 6%;
+  right: 6%;
+  z-index: 4;
+  min-width: 20px;
+  padding: 2px 6px;
+  /* A hard-edged block, not a glowing pill: the one alert element on the
+     face was a soft silver capsule with a 16px bloom — a shape he has
+     rejected twice, plus neon the livery does not have. On the car this is
+     the rain light. */
+  border-radius: 0;
+  background: var(--semantic-approval);
+  box-shadow: none;
+  color: var(--ink-on-light);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.sentinel-face.mode-offline .sentinel-fielddot {
+  fill: rgb(var(--m255) / 42%);
+}
+
+/* ══════════════════════════════════════════════════════════════ sleep text */
+
+/*
+ * THE SLEEP CLOCK — measured off the zoomed frame, not felt (owner,
+ * 2026-08-05: "make it look EXACTLY like this… same font, same typography,
+ * same spacing").
+ *
+ * What was here was Exo at weight 200 with 0.16em of tracking: a thin,
+ * airy, WIDE clock. The frame's is the opposite object — a heavy monospace
+ * set solid, no tracking at all, the digits nearly touching. Every number
+ * below is a ratio taken off the frame, with the screen's own height as the
+ * unit (the sphere, the clock and the date all scale with it there):
+ *
+ *   figure height        4.15% of screen height → 5.54vh at Menlo's 0.75em figures
+ *   ink width "22:03"   16.8% .................. → 0.88 × the sphere's diameter
+ *   sphere → clock gap   8.49%
+ *   clock → date gap     1.13%
+ *   date cap height      0.85% ................. → 1.16vh
+ *
+ * (These are the corrected set. The first pass off this frame measured the
+ * screen as 1130px tall by taking its bottom edge at the desk instead of at
+ * the bezel — the panel is y=440…1500, 1060px — so every ratio came out 6.6%
+ * short and the whole face rendered a size too small.)
+ *
+ * TRACKING IS ZERO, and that is a measurement, not a preference: the frame's
+ * "22:03" measures 178×44 px, a 4.05 ratio, and Menlo sets those five glyphs
+ * at exactly 4.0 with no letter-spacing. The old 0.16em would have put it at
+ * 4.6. A monospace is already spaced — tracking it is what made the previous
+ * pass read as a web clock rather than as this one.
+ *
+ * The clamps are in px so a small window keeps a legible clock, but the vh
+ * term is what holds the proportion against the sphere at his size.
+ */
+.sentinel-clock {
+  /* 8.49vh sphere-to-digits, less the 2.4vh of empty box below the body and
+     the ~0.11em of leading above the figures. */
+  margin: clamp(32px, 6vh, 68px) 0 0;
+  color: rgb(var(--m255));
+  font-family: var(--font-clock);
+  font-size: clamp(36px, 5.54vh, 72px);
+  /* Bold, not the 200 that was here. The frame's strokes are ~11% of the
+     figure height — that is the heaviest weight this face has. */
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  line-height: 1;
+  /* A whisper, not a halo. The bloom around the frame's digits is the
+     camera's, and 34px of it at 40% was drawing a lamp behind the clock. */
+  text-shadow: 0 0 18px rgb(var(--m255) / 22%);
+}
+
+/* The colon breathes at rest — the oldest sign of a live clock. */
+.sentinel-clock-colon {
+  display: inline-block;
+  /* Tabular figures give the colon a full digit advance; the reference sets
+     it tighter (`22:03`, orb_clock-adjacent sleep frame), so pull back a
+     little of that advance on each side. */
+  margin: 0 -0.09em;
+  animation: clock-colon 2s ease-in-out infinite;
+}
+
+@keyframes clock-colon {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/*
+ * THE DATE — the clock's own foot, in the clock's own face.
+ *
+ * Three things were wrong against the frame and all three came from treating
+ * this as a caption rather than as part of the clock:
+ *
+ *   IT SAT 16px AWAY. On the frame the caps start 1.06% of screen height
+ *   below the digits' baseline — they very nearly touch, which is what makes
+ *   clock and date read as ONE object. 16px at his size is four times that.
+ *   IT WAS TRACKED TO 0.44em, a spaced-out label. Measured: the frame's
+ *   "THURSDAY 7 MAY" is 113×9 px, a 12.6 ratio; this face sets it at 11.5
+ *   solid, so the real tracking is 0.05em. Barely any.
+ *   IT WAS GREY AND 8px. The frame's is white and, at ~0.8% of screen
+ *   height, scales with the clock rather than being pinned to a size that
+ *   vanishes on a large display.
+ */
+.sentinel-date {
+  margin: -0.18vh 0 0;
+  color: rgb(var(--m255) / 92%);
+  font-family: var(--font-clock);
+  font-size: clamp(9px, 1.16vh, 16px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  /* Tracking adds a trailing space; half of it back is what centres the
+     line under the digits. */
+  text-indent: 0.05em;
+  text-transform: uppercase;
+}
+
+.sentinel-page-indicator {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.sentinel-page-indicator i {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgb(var(--m255) / 38%);
+}
+
+.sentinel-page-indicator i:nth-child(2) {
+  width: 12px;
+  border-radius: 999px;
+  background: rgb(var(--m255) / 72%);
+}
+
+/*
+ * Not on the reference frame — it only appears when the runtime is actually
+ * unreachable — so it is set as the date's quieter sibling rather than
+ * inventing a third voice on a screen the owner has specified to the pixel.
+ */
+.sentinel-note {
+  margin: 2.4vh 0 0;
+  color: rgb(var(--m255) / 42%);
+  font-family: var(--font-clock);
+  font-size: clamp(8px, 0.95vh, 13px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  text-indent: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ══════════════════════════════════════════════════════════════ awake text */
+
+.sentinel-reply {
+  -webkit-mask-image: var(--nano-cell);
+  mask-image: var(--nano-cell);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: var(--nano-tile);
+  mask-size: var(--nano-tile);
+  /* The cell is three intersecting band families — see --nano-cell. They must
+     be composited as an intersection; the default add would union them back
+     into near-full coverage and there would be no cell. */
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: min(660px, 70vw);
+  margin: 30px 0 0;
+  overflow: hidden;
+  color: rgb(var(--m255) / 92%);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 350;
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: balance;
+  animation: sentinel-rise 420ms var(--ease-hud) both;
+}
+
+/* Bottom-corner status tags — the reel's tiny bracketed flags. */
+.sentinel-tags {
+  position: absolute;
+  bottom: 14px;
+  display: flex;
+  gap: 12px;
+  color: rgb(var(--m255) / 45%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: lowercase;
+  white-space: nowrap;
+  animation: sentinel-rise 520ms var(--ease-hud) both;
+}
+
+/* Each tag blinks once every fourteen seconds, staggered — instruments
+   refreshing on their own schedules, not a screensaver. */
+.sentinel-tags span {
+  animation: tag-refresh 14s linear infinite;
+}
+
+.sentinel-tags span:nth-child(2) {
+  animation-delay: 4.7s;
+}
+
+.sentinel-tags span:nth-child(3) {
+  animation-delay: 9.3s;
+}
+
+@keyframes tag-refresh {
+  0%,
+  94%,
+  98%,
+  100% {
+    opacity: 1;
+  }
+
+  96% {
+    opacity: 0.35;
+  }
+}
+
+.sentinel-tags.tags-left {
+  left: 16px;
+}
+
+.sentinel-tags.tags-right {
+  right: 16px;
+}
+
+/* ══════════════════════════════════════════════════════ viewport chrome */
+
+.sentinel-frame {
+  position: absolute;
+  inset: 14px;
+  pointer-events: none;
+  animation: sentinel-grid-in 700ms ease both;
+}
+
+/* Corner registration marks.
+ *
+ * These were four 16px L-brackets drawn as two borders each — the last
+ * unambiguous Stark idiom on the face. They are now the lattice chevron: a
+ * leg running along the frame edge that breaks into a 7:4 diagonal, the
+ * SAME slope the hexagonal cell tile slants at and the same slope
+ * `.cut-panel` chamfers its facets to. The corner of the viewport now
+ * agrees with every other cut in the app instead of arguing with it.
+ *
+ * SVG, not borders: a border can only be a right angle, and the whole point
+ * of the mark is the diagonal. One path mirrored four ways also means the
+ * four corners cannot drift apart the way four border rules could.
+ *
+ * The entrance (`sentinel-grid-in`) stays on the parent `.sentinel-frame`.
+ * It MUST NOT move down here — the corners carry their own mirroring
+ * transforms, and an animation whose keyframes set `transform` would
+ * overwrite them and flip three of the four corners back.
+ */
+.frame-corner {
+  position: absolute;
+  /* 8:14, the aspect of the --reg-node tile, so the diagonal is exactly 7:4
+     regardless of the pixel size chosen here. */
+  width: 12px;
+  height: 21px;
+  /* The stroke sits centred on x=0, so half of it lies outside the viewBox
+     and clips to a half-weight hairline without this. Same reason
+     `.sentinel-notch` declares it — see the note there. */
+  overflow: visible;
+}
+
+.frame-corner path {
+  /* An SVG path fills BLACK by default. This one is stroke only, and
+     without this the chevron arrives as a filled black wedge. */
+  fill: none;
+  /* Titanium with a floor, exactly as `.sentinel-notch path` — see the note
+     there for why `--frame-ink` alone left the frame at the edge of
+     invisibility on the sleep face. */
+  stroke: rgb(var(--ti-rgb) / calc(38% + 44% * var(--lift)));
+  stroke-width: 1;
+  /* File convention for hairline chrome: the mark keeps a true 1px edge at
+     whatever box size the corner is given. */
+  vector-effect: non-scaling-stroke;
+}
+
+/* Top-left is the drawn orientation; the other three are reflections of it,
+   so the chevron always opens away from its corner. */
+.corner-tl {
+  top: 0;
+  left: 0;
+}
+
+.corner-tr {
+  top: 0;
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.corner-bl {
+  bottom: 0;
+  left: 0;
+  transform: scaleY(-1);
+}
+
+.corner-br {
+  right: 0;
+  bottom: 0;
+  transform: scale(-1);
+}
+
+/* Manual wake backup: the whole sleep face is one silent click target. */
+.sentinel-wake {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.sentinel-wake:focus-visible {
+  outline: 1px solid rgb(var(--m255) / 32%);
+  outline-offset: -12px;
+}
+
+/* ══════════════════════════════════════════════════════════════ keyframes */
+
+@keyframes sentinel-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Permanent chrome settles in by scale, never by opacity (H-D9). */
+@keyframes sentinel-grid-in {
+  from {
+    transform: scale(1.01);
+  }
+}
+
+.sentinel-notch {
+  transform: translateX(-50%);
+  animation-name: sentinel-notch-in;
+}
+
+@keyframes sentinel-notch-in {
+  from {
+    transform: translateX(-50%) translateY(-4px);
+  }
+}
+
+/* Used by the reply line and the corner tags. Both now RESOLVE: the cells
+   arrive and the text is simply there, rather than sliding up into place. */
+@keyframes sentinel-rise {
+  0% {
+    --nano-r: 6%;
+    transform: translateY(6px);
+  }
+
+  100% {
+    --nano-r: 100%;
+    transform: none;
+  }
+}
+
+@keyframes sentinel-breathe {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes sentinel-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sentinel-flicker {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* ══════════════════════════════════════════════════════ view transitions */
+
+/*
+ * The default move, used whenever a face changes places with an instrument
+ * surface: the leaving face falls back into a blur while the arriving one
+ * grows out of it, so the two never cut.
+ */
+.sentinel-face.is-leaving {
+  animation: sentinel-view-out 380ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.sentinel-face.is-entering {
+  animation: sentinel-view-in 520ms var(--ease-hud) both;
+}
+
+@keyframes sentinel-view-out {
+  to {
+    opacity: 0;
+    transform: scale(0.965);
+    filter: blur(7px);
+  }
+}
+
+@keyframes sentinel-view-in {
+  from {
+    opacity: 0;
+    transform: scale(1.025);
+    filter: blur(5px);
+  }
+}
+
+/* ── the dolly: waking, and going back to rest ────────────────────────── */
+/*
+ * The one move about DISTANCE rather than about instruments (owner,
+ * 2026-08-03). The face being left does not shrink away — it comes past
+ * you, scaling up and out of focus like something the camera has flown
+ * through. The face arriving rises out of depth to meet you.
+ *
+ * The shell drives it, not the face: `data-transit="dolly"` is set for the
+ * whole move, so the two halves are guaranteed to be the same gesture even
+ * though they are two separate elements with two separate lifetimes.
+ */
+.eevee-shell[data-transit="dolly"] .sentinel-face.is-leaving {
+  animation: sentinel-dolly-past 700ms cubic-bezier(0.5, 0, 0.9, 0.4) both;
+}
+
+.eevee-shell[data-transit="dolly"] .sentinel-face.is-entering {
+  animation: sentinel-dolly-in 1150ms var(--ease-hud) both;
+}
+
+@keyframes sentinel-dolly-past {
+  to {
+    opacity: 0;
+    transform: scale(1.55);
+    filter: blur(16px) brightness(1.3);
+  }
+}
+
+/*
+ * Deep, and dark: it arrives out of an unlit distance and the cockpit's
+ * light comes up on it as it lands. The brightness ramp is what sells the
+ * lights coming on, and it is the visual half of `--lift` going 0 → 1 as
+ * the sleep scope releases.
+ */
+@keyframes sentinel-dolly-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+    filter: blur(10px) brightness(0.35);
+  }
+
+  45% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0) brightness(1);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════ responsive */
+
+/* No clock override here any more. It used to pin 40px on a short viewport,
+   which is LARGER than the 5.2vh the frame's ratio asks for below 770px of
+   height — the one place the proportion had to hold hardest it was being
+   overridden upward. The clamp's 34px floor is the short-window rule now. */
+
+@media (prefers-reduced-motion: reduce) {
+  .sentinel-grid,
+  .sentinel-notch,
+  .sentinel-frame,
+  .sentinel-reply,
+  .sentinel-tags,
+  .sentinel-arc.arc-a,
+  .sentinel-arc.arc-b,
+    .sentinel-orb {
+    transition: none;
+  }
+
+  .sentinel-constellation,
+  .sentinel-fielddot,
+  .sentinel-fieldplus,
+  .sentinel-clock-colon,
+  .sentinel-tags span,
+  .sentinel-notch .notch-glint,
+  .map-notch .notch-glint {
+    animation: none;
+  }
+
+  .sentinel-face.is-leaving,
+  .sentinel-face.is-entering,
+  .eevee-shell[data-transit="dolly"] .sentinel-face.is-leaving,
+  .eevee-shell[data-transit="dolly"] .sentinel-face.is-entering {
+    animation-duration: 120ms;
+    animation-name: sentinel-fade;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   HUB CLUSTERS — the awake face's corner instrumentation
+   ═══════════════════════════════════════════════════════════════
+
+   Four readouts, one to each corner, around the orb rather than over it.
+   `buildHubClusters` had built and tested these since the hub existed and
+   nothing rendered them, which is why the awake face was an orb alone on a
+   black field.
+
+   Every value is real (snapshot or ambient provider) and an absent source
+   states its absence, so the layout below never has to reserve space for
+   data that might be invented to fill it. Lines wrap and clamp instead.
+*/
+
+.hub-clusters {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-areas:
+    "system  signal"
+    "work    horizon";
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  padding: 44px 34px 54px;
+  pointer-events: none;
+}
+
+/*
+ * THE AXIS.
+ *
+ * The hub was four corner readouts around an orb, and the honest description
+ * of the result is a void: a dead band straight across the middle of the
+ * screen with nothing in it, which is most of why the surface read as sparse
+ * rather than as an instrument (owner, 2026-08-04, looking at the installed
+ * build).
+ *
+ * This is the horizon the readouts are measured against — one titanium rule
+ * running the full width at the orb's own centre line, with a scarlet segment
+ * at each end where it meets the frame, and a gap in the middle so it passes
+ * BEHIND the orb rather than through it. A pit-wall timing screen has exactly
+ * this: an axis, and everything hung off it.
+ *
+ * A pseudo-element because `.hub-clusters` already spans the viewport and
+ * needs no markup change to carry it.
+ */
+.hub-clusters::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--eve-core-rgb)) 0 62px,
+    rgb(var(--ti-rgb) / 46%) 62px 34%,
+    transparent 40%,
+    transparent 60%,
+    rgb(var(--ti-rgb) / 46%) 66% calc(100% - 62px),
+    rgb(var(--eve-core-rgb)) calc(100% - 62px) 100%
+  );
+  content: "";
+  opacity: calc(1 * var(--lift));
+}
+
+/*
+ * A PLATE, not floating text.
+ *
+ * These were four bare readouts on the canvas — 8.5px type with no material
+ * under it, which on a 1440-point screen reads as a tech demo rather than as
+ * an instrument. The livery's second mass is brushed panel, and until now the
+ * app had none anywhere: hairlines and ink, no plate.
+ *
+ * So each cluster is a machined panel now: carbon fill, titanium edge, and
+ * the faceted cut the rest of the app is built from. The scarlet stays where
+ * it was — the rule under the title is the nose — so the plate adds mass
+ * without adding a second red.
+ */
+.hub-cluster {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  align-content: start;
+  width: min(348px, 34vw);
+  padding: 13px 15px 14px;
+  background: linear-gradient(
+    180deg,
+    rgb(var(--ti-dim-rgb) / 15%),
+    rgb(var(--ti-dim-rgb) / 7%)
+  );
+  border: 1px solid rgb(var(--ti-bright-rgb) / 26%);
+  /* The app's own cut, at the scale of a panel this size. */
+  --cut: 6px;
+  --cut-run: 11px;
+  clip-path: var(--facet);
+  /* Behind the orb in stacking order and out of its way in space: the orb
+     owns the middle third, so nothing here may grow into it.
+
+     It accretes rather than sliding: cells fill in where the readout will be.
+     The stagger below is kept — four clusters landing at once reads as a page
+     load, four landing in sequence reads as a system coming up. */
+  -webkit-mask-image: var(--nano-cell);
+  mask-image: var(--nano-cell);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: var(--nano-tile);
+  mask-size: var(--nano-tile);
+  /* The cell is three intersecting band families — see --nano-cell. They must
+     be composited as an intersection; the default add would union them back
+     into near-full coverage and there would be no cell. */
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  animation: hub-cluster-in 720ms var(--ease-hud) both;
+}
+
+.hub-cluster-system {
+  grid-area: system;
+  justify-self: start;
+  align-self: start;
+}
+
+.hub-cluster-signal {
+  grid-area: signal;
+  justify-self: end;
+  align-self: start;
+  text-align: right;
+}
+
+.hub-cluster-work {
+  grid-area: work;
+  justify-self: start;
+  align-self: end;
+}
+
+.hub-cluster-horizon {
+  grid-area: horizon;
+  justify-self: end;
+  align-self: end;
+  text-align: right;
+}
+
+.hub-cluster-system {
+  animation-delay: 80ms;
+}
+
+.hub-cluster-signal {
+  animation-delay: 150ms;
+}
+
+.hub-cluster-work {
+  animation-delay: 220ms;
+}
+
+.hub-cluster-horizon {
+  animation-delay: 290ms;
+}
+
+@keyframes hub-cluster-in {
+  0% {
+    opacity: 0;
+    --nano-r: 6%;
+    transform: translateY(6px);
+  }
+
+  40% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 1;
+    --nano-r: 100%;
+    transform: none;
+  }
+}
+
+.hub-cluster-title {
+  position: relative;
+  padding-bottom: 5px;
+  color: rgb(var(--m255) / 98%);
+  /* SYSTEM / SIGNAL / WORK / HORIZON — four pure-uppercase words, no digits.
+     The one place in the cluster the Wakandan face is safe; every value under
+     it is a number and stays on the readout face.
+
+     13px, not the 9.5 the Exo labels used. This face substitutes M with a
+     chevron and T with a flat hook, and below about 12px those stop reading as
+     letterforms at all — "SYSTEM" arrives as SYS[]E/\. The label is sized to
+     the face rather than the face crammed into the label. */
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  /* A tight ember, not a bloom. At 14px/40% the halo was wider than the
+     letterforms and softened the chevron/hook substitutions this face
+     depends on, which is the one thing a 13px display face cannot afford.
+     The single sanctioned bloom on the product is `.eevee-ring::before`;
+     everything else glows only enough to read as lit. */
+  text-shadow: 0 0 7px rgb(var(--eve-core-rgb) / 22%);
+}
+
+/* The rule runs away from the title, toward the screen edge the cluster is
+   anchored to — so the two left clusters and the two right ones mirror. */
+.hub-cluster-title::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  /* The four cluster underscores are the only structural blocks on the awake
+     face, and all four were a white-to-transparent soft fade — a soft edge
+     on a livery built from hard ones, with no saturated red anywhere on the
+     screen. Now each one is a scarlet cap running into a titanium rule, at
+     3px so the block has mass. */
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--eve-core-rgb)) 0 22%,
+    rgb(var(--ti-rgb)) 22% 100%
+  );
+  content: "";
+}
+
+.hub-cluster-signal .hub-cluster-title::after,
+.hub-cluster-horizon .hub-cluster-title::after {
+  background: linear-gradient(
+    270deg,
+    rgb(var(--eve-core-rgb)) 0 22%,
+    rgb(var(--ti-rgb)) 22% 100%
+  );
+}
+
+.hub-cluster-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hub-line {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  /* 8.5px was unreadable at a glance across a room — the owner reviews this
+     screen from his desk, not from a screenshot. */
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+}
+
+.hub-cluster-signal .hub-line,
+.hub-cluster-horizon .hub-line {
+  flex-direction: row-reverse;
+}
+
+/* Labels and values were the SAME white/62%, so the clusters read as one
+   flat grey block with no hierarchy. Titanium gives them 110 / 168, with the
+   emphasis rung below still jumping to white — brushed mid-tones for the
+   routine readouts, a hard white step for the one that shouts. */
+.hub-line dt {
+  flex: none;
+  color: rgb(var(--ti-dim-rgb));
+  font-family: var(--font-display);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Values are the only thing here allowed to run long — a headline or a goal
+   objective is a sentence, so it clamps to two lines rather than pushing the
+   cluster into the orb. */
+/* Values stay on the readout face deliberately — they are numbers, sentences
+   and mixed case, none of which this display font actually draws. */
+.hub-line dd {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  color: rgb(var(--ti-rgb));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.hub-line.tone-bright dd {
+  color: rgb(var(--m255) / 92%);
+}
+
+.hub-line.tone-attention dd {
+  color: var(--warning);
+}
+
+/* The clusters are chrome, not the subject: they recede while she is
+   speaking so the reply line owns the screen, and they go out entirely
+   during a view move so they never animate against the transition. */
+.sentinel-face.mode-active .hub-clusters {
+  opacity: 0.55;
+  transition: opacity 500ms ease;
+}
+
+.sentinel-face.is-leaving .hub-clusters {
+  opacity: 0;
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  .hub-clusters {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-cluster {
+    animation: none;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-cluster,
+  .sentinel-reply {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   THE LATTICE BREATHES
+   ═══════════════════════════════════════════════════════════════
+
+   Every animation in the app so far fires on a transition, so an owner
+   sitting on one surface sees a still picture. The lab's ceiling is never
+   still: light moves through the cells.
+
+   One slow sweep of brightness travelling diagonally across the grid, 19
+   seconds a pass. Deliberately near the threshold of noticing — it should
+   read as the room being alive, not as something demanding attention.
+
+   A second layer over the existing grid rather than an animation on it,
+   because the grid is a repeating background and animating background-position
+   on a full-bleed element repaints the whole surface every frame. This is a
+   transform on its own compositor layer.
+*/
+.sentinel-grid::after {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    118deg,
+    transparent 44%,
+    rgb(var(--eve-core-rgb) / calc(4% * var(--lift))) 50%,
+    transparent 56%
+  );
+  content: "";
+  will-change: transform;
+  animation: lattice-sweep 19s linear infinite;
+}
+
+@keyframes lattice-sweep {
+  from {
+    transform: translate3d(-38%, -38%, 0);
+  }
+
+  to {
+    transform: translate3d(38%, 38%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sentinel-grid::after {
+    animation: none;
+    opacity: 0.35;
+  }
+}

@@ -1,0 +1,474 @@
+/*
+ * OPS — the dispatch board.
+ *
+ * Paper livery throughout: every achromatic value is a pole-ladder var
+ * (rgb(var(--mV) / a%)), ink is the text ladder, and the only colours are
+ * the accent (running work is the lit object on this page) and the three
+ * semantic inks — warn for anything blocked on the owner, fault for
+ * failures, ok for the done chip. Nothing here names a grey or a hex.
+ */
+
+.ops-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  overflow: hidden;
+  color: var(--text);
+  background:
+    radial-gradient(72% 82% at 30% 42%, rgb(var(--eve-core-rgb) / 6%), transparent 72%),
+    var(--canvas);
+  font-family: var(--font-mono);
+}
+
+.ops-surface::before {
+  position: absolute;
+  inset: 0;
+  background-image: var(--grid-mesh);
+  content: "";
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+/*
+ * The board panel. Bottom offset is fixed at 132px — the dock and the
+ * resting orb own the lowest band of the screen, and the board must never
+ * slide under them (>= 120px of clearance, by contract).
+ */
+.ops-board {
+  position: absolute;
+  top: 8%;
+  right: 9%;
+  bottom: 132px;
+  left: 9%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--glass-shadow);
+  /* Two opposite facet corners, the house cut. */
+  clip-path: var(--facet);
+}
+
+/* ------------------------------------------------------------------ head */
+
+.ops-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ops-head-words {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.ops-title {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.ops-headline {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* The reel's "[ > exit ]" tag, same treatment as the map's. */
+.ops-exit {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(var(--m255) / 70%);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.ops-exit:hover,
+.ops-exit:focus-visible {
+  color: rgb(var(--m255) / 95%);
+  outline: none;
+  text-shadow: 0 0 10px rgb(var(--m255) / 60%);
+}
+
+/* ----------------------------------------------------------- stat tiles */
+
+.ops-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 20px;
+}
+
+.ops-stat {
+  --cut: 4px;
+  --cut-run: 7px;
+  --stat-ink: rgb(var(--m242) / 40%);
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 11px 13px;
+  border: 1px solid rgb(var(--m248) / 17%);
+  background:
+    linear-gradient(118deg, color-mix(in srgb, var(--stat-ink) 9%, transparent), transparent 46%),
+    rgb(var(--m25) / 32%);
+  clip-path: var(--facet);
+}
+
+.ops-stat.stat-running { --stat-ink: rgb(var(--eve-core-rgb) / 78%); }
+.ops-stat.stat-needs-him { --stat-ink: rgb(var(--warn-rgb) / 78%); }
+.ops-stat.stat-failed { --stat-ink: rgb(var(--fault-rgb) / 72%); }
+
+/* Hero figure: the one number read from across the room. */
+.ops-stat-num {
+  color: var(--text);
+  font-size: 33px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+
+.ops-stat.is-lit .ops-stat-num {
+  color: color-mix(in srgb, var(--stat-ink) 78%, var(--text));
+}
+
+.ops-stat.stat-running.is-lit .ops-stat-num {
+  color: rgb(var(--eve-mid-rgb) / 96%); /* not var(--accent): the shell re-pins it per presence state */
+  text-shadow: 0 0 14px rgb(var(--eve-core-rgb) / 30%);
+}
+
+.ops-stat-tag {
+  color: color-mix(in srgb, var(--stat-ink) 62%, var(--text-tertiary));
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------------- lanes */
+
+/* The long list lives here and scrolls here; the board itself never grows. */
+.ops-lanes {
+  min-height: 0;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  padding: 4px 20px 18px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.ops-lane {
+  --lane-ink: rgb(var(--m242) / 34%);
+  display: grid;
+  gap: 8px;
+}
+
+.ops-lane.lane-running { --lane-ink: rgb(var(--eve-core-rgb) / 78%); }
+.ops-lane.lane-needs-him { --lane-ink: rgb(var(--warn-rgb) / 72%); }
+.ops-lane.lane-failed { --lane-ink: rgb(var(--fault-rgb) / 72%); }
+
+.ops-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.ops-lane-tag {
+  color: color-mix(in srgb, var(--lane-ink) 82%, var(--text-secondary));
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* The shelf rule, in the lane's own ink. */
+.ops-lane-head::after {
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--lane-ink) 38%, var(--line));
+  content: "";
+}
+
+.ops-lane-count {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-rows {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+  list-style: none;
+}
+
+/* ----------------------------------------------------------------- rows */
+
+.ops-row {
+  --cut: 3px;
+  --cut-run: 6px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: start;
+  padding: 9px 12px;
+  border: 1px solid rgb(var(--m248) / 17%);
+  border-left-color: var(--lane-ink);
+  background:
+    linear-gradient(118deg, color-mix(in srgb, var(--lane-ink) 8%, transparent), transparent 46%),
+    rgb(var(--m25) / 30%);
+  clip-path: var(--facet);
+}
+
+/* Running rows are the lit objects on this page. */
+.ops-lane.lane-running .ops-row {
+  border-color: rgb(var(--eve-core-rgb) / 30%);
+  background:
+    linear-gradient(118deg, rgb(var(--eve-core-rgb) / 10%), transparent 52%),
+    rgb(var(--m25) / 30%);
+  box-shadow:
+    0 0 18px rgb(var(--eve-core-rgb) / 9%),
+    inset 0 0 24px rgb(var(--eve-core-rgb) / 5%);
+}
+
+.ops-row-status {
+  margin-top: 1px;
+  min-width: 46px;
+  padding: 3px 5px;
+  border: 1px solid rgb(var(--m238) / 20%);
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.ops-row-status.status-running {
+  border-color: rgb(var(--eve-core-rgb) / 40%);
+  color: rgb(var(--eve-mid-rgb) / 96%); /* not var(--accent): the shell re-pins it per presence state */
+  text-shadow: 0 0 9px rgb(var(--eve-core-rgb) / 40%);
+}
+
+.ops-row.is-live .ops-row-status {
+  animation: ops-breathe 1.6s ease-in-out infinite;
+}
+
+.ops-row-status.status-finished {
+  border-color: rgb(var(--ok-rgb) / 30%);
+  color: rgb(var(--ok-rgb) / 92%);
+}
+
+.ops-row-status.status-failed {
+  border-color: rgb(var(--fault-rgb) / 34%);
+  color: rgb(var(--fault-rgb) / 92%);
+}
+
+.ops-row-main {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.ops-row-who {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ops-row-who strong {
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ops-row-team {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Her brief, cut to roughly two lines; the full text rides the title attr. */
+.ops-row-objective {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* Why it could not — never merely "failed". */
+.ops-row-reason {
+  margin: 0;
+  color: rgb(var(--fault-rgb) / 88%);
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ops-row-times {
+  display: grid;
+  gap: 3px;
+  justify-items: end;
+}
+
+.ops-when {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ops-when em {
+  margin-right: 4px;
+  color: var(--text-tertiary);
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.ops-when b {
+  font-weight: 700;
+}
+
+/* The answer came back while she could not say it. */
+.ops-unheard {
+  padding: 2px 5px;
+  border: 1px solid rgb(var(--warn-rgb) / 40%);
+  color: rgb(var(--warn-rgb) / 96%);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------- empty state */
+
+.ops-empty {
+  display: grid;
+  gap: 7px;
+  align-content: center;
+  justify-items: center;
+  min-height: 180px;
+  padding: 20px;
+  text-align: center;
+}
+
+.ops-empty-line {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.ops-empty-why {
+  margin: 0;
+  max-width: 52ch;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------ assemble-in pass */
+
+.ops-surface.is-entering .ops-board {
+  animation: ops-enter-board var(--dur-view) var(--ease-hud) both;
+}
+
+.ops-surface.is-entering .ops-stat {
+  animation: ops-enter-rise calc(var(--dur-view) * 0.75) var(--ease-hud) both;
+}
+
+.ops-surface.is-entering .ops-stat:nth-child(1) { animation-delay: 110ms; }
+.ops-surface.is-entering .ops-stat:nth-child(2) { animation-delay: 170ms; }
+.ops-surface.is-entering .ops-stat:nth-child(3) { animation-delay: 230ms; }
+.ops-surface.is-entering .ops-stat:nth-child(4) { animation-delay: 290ms; }
+
+.ops-surface.is-entering .ops-lane,
+.ops-surface.is-entering .ops-empty {
+  animation: ops-enter-rise var(--dur-view) var(--ease-hud) both;
+}
+
+.ops-surface.is-entering .ops-lane:nth-of-type(1) { animation-delay: 220ms; }
+.ops-surface.is-entering .ops-lane:nth-of-type(2) { animation-delay: 300ms; }
+.ops-surface.is-entering .ops-lane:nth-of-type(3) { animation-delay: 380ms; }
+.ops-surface.is-entering .ops-lane:nth-of-type(4) { animation-delay: 460ms; }
+.ops-surface.is-entering .ops-lane:nth-of-type(5) { animation-delay: 540ms; }
+
+@keyframes ops-enter-board {
+  from {
+    opacity: 0;
+    transform: translateX(-26px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes ops-enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ops-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ops-surface.is-entering .ops-board,
+  .ops-surface.is-entering .ops-stat,
+  .ops-surface.is-entering .ops-lane,
+  .ops-surface.is-entering .ops-empty,
+  .ops-row.is-live .ops-row-status {
+    animation: none;
+  }
+}

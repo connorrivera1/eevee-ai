@@ -1,0 +1,145 @@
+/*
+ * THE SLEEP MARK — see `SleepSphere.tsx` for what it is, why the sleep face no
+ * longer carries THE ONE EEVEE RING, and why the points are a canvas.
+ *
+ * This file is only the light: the body the points enclose and the haze the
+ * body throws. Both are soft-edged radial gradients and NEITHER draws an
+ * outline, which is the correction the first pass needed most. That pass gave
+ * the sphere a flat fill and a 0.7 stroke on its silhouette, and a hard circle
+ * around an even field of dots reads as a golf ball. The reference is the
+ * opposite kind of object — a dim speckled haze whose edge exists only where
+ * the points happen to crowd, with nothing drawn around it at all.
+ *
+ * Sized in container units against `.sleep-sphere`'s own box, so the wordmark
+ * holds its proportion the first time the face is tuned to another size.
+ */
+
+.sleep-sphere {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+}
+
+/*
+ * THE BODY AND THE HAZE ARE GONE FROM CSS (owner, 2026-08-05, with the
+ * zoomed frame: "make it look EXACTLY like this, no exceptions").
+ *
+ * Both rules below are dead and kept only as the record of what was tried,
+ * because the sequence is the argument. The body is now painted by the
+ * canvas — see `SleepSphere.tsx` — for one reason CSS could not meet: the
+ * frame's silhouette is LUMPY, with a brighter rim following every bulge,
+ * and a `radial-gradient` is a circle. Every version of this rule was
+ * therefore a picture of a perfectly round object, and the wobble is a good
+ * half of what makes the reference read as a living membrane rather than a
+ * drawn disc.
+ *
+ * The other half is that it was six times too opaque. The note below reasons
+ * its way from 30% to 84% of --eve-mid on the strength of "the colour should
+ * be WAY darker" — correct that alpha only walks a colour toward the
+ * BACKGROUND, wrong that the answer was more pigment. Measured off the
+ * frame, the interior sits about 27% above the ground's own brightness:
+ * rgb(28 54 95) inside against rgb(32 41 66) outside. That is 15% of
+ * --eve-mid, not 84%. The points are meant to be seen THROUGH the body.
+ *
+ * The haze is gone outright: at 1.05 radii the frame is already back to the
+ * ground's navy, so there is nothing there to draw.
+ *
+ * ── the superseded reasoning, kept for the next person who is tempted ──
+ *
+ * THE BODY — and it is a MARBLE, not a nebula.
+ *
+ * Two passes were spent overshooting this in both directions and the
+ * reference frame settles it. Zoom into that sphere and it is: compact,
+ * deeply saturated blue, with a discernible edge and a rim that is the
+ * BRIGHTEST part of it, and only a handful of crisp white specks across it.
+ * It is a small dense object sitting on the navy, not a cloud.
+ *
+ *   The first pass made it a hard-edged disc with a flat fill and a 0.7
+ *   stroke on the silhouette — a golf ball.
+ *   The second overcorrected into a pale, wide, diffuse haze with no edge at
+ *   all — which lost the object entirely.
+ *
+ * What actually produces the reference's read is a steep rim ramp: a solid
+ * body climbing to a brighter edge across 78–96% and cut off just past the
+ * silhouette. That gives a definite edge without a drawn line.
+ *
+ * AND IT IS PAINTED IN A DARK PIGMENT. This is the part that took four
+ * passes, and the obvious fix is the wrong one, so it is written down.
+ *
+ * Owner: "the color should be WAY darker." Every attempt to get there by
+ * LOWERING the alpha of `--eve-core` made it chalkier instead, because
+ * `--eve-core` is a BRIGHT azure (#2E9BFF) and alpha only ever walks a colour
+ * toward the BACKGROUND — it desaturates, it does not deepen. At 30% it
+ * composites to rgb(23 75 126), a pale milky blue; at 17% it is nearly grey.
+ * That is exactly what kept coming back.
+ *
+ * So the body is `--eve-mid` — a pigment that is ALREADY dark and ALREADY
+ * saturated (see its note in styles.css) — carried at HIGH alpha. At 84% it
+ * lands on rgb(20 70 139), the deep royal blue the frame actually shows.
+ * `--eve-core` survives only as the rim lick at 96%, where the reference's
+ * edge catches a brighter blue.
+ *
+ * The alphas therefore look enormous next to every other glow in this app.
+ * They are not comparable: those fade a light colour to suggest light, and
+ * this one lays down a dark colour to make an object.
+ */
+/* (the body rule stood here, and the haze rule after it) */
+
+.sleep-sphere-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/*
+ * The wordmark, lying ACROSS the sphere rather than inside a ring.
+ *
+ * Small. On the reference it spans a little over half the sphere and sits
+ * quietly among the points; at 13cqw it spanned nearly the whole width and
+ * the mark stopped being a sphere with a name on it and became a label with
+ * some dots behind it.
+ */
+.sleep-sphere-mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* Family, weight and tracking are the SHARED mark tokens — one wordmark on
+     every orb (owner, 2026-08-05). This is the copy that had drifted: it was
+     set at weight 350 and .26em against the ring's 400 and .18em, which read
+     as two different names on two faces of the same product.
+
+     Only the size is local, and it has to be: the point cloud is 74cqw
+     across against the ring's 60cqw, so matching the ring's 8.9cqw would
+     make the word a visibly smaller fraction of this orb than of that one.
+     10.4cqw puts it on the same ~55% of its own diameter. */
+  font-family: var(--mark-font);
+  /* Measured, 2026-08-05: the frame's wordmark spans 112px across a 202px
+     body — 55.4% of the sphere's diameter. At 10.4cqw it was setting to 50.1%
+     of a body that had also changed size underneath it (the canvas draws at
+     0.80 of the box where the old CSS disc was 0.76). 11.5cqw puts it back on
+     the reference's ratio. */
+  font-size: 11.5cqw;
+  font-weight: var(--mark-weight);
+  letter-spacing: var(--mark-tracking);
+  /* The face is pinned at 250 and cannot be bolded — the stroke is the heft.
+     Same declaration as the ring's, from the same token, so the two marks
+     cannot drift again. */
+  -webkit-text-stroke: var(--mark-stroke) currentColor;
+  /* Tracking adds a trailing space after the last letter; half of it back is
+     what actually centres a letterspaced word. */
+  text-indent: var(--mark-tracking);
+  color: rgb(var(--m255));
+  /* Two shadows, both dark: a tight one to cut the letters out of whatever
+     point happens to land behind them, and a wide one to sink the field
+     around the word so it reads at a glance from across a dark room. */
+  text-shadow:
+    0 0 4px rgb(var(--eve-deep-rgb) / 95%),
+    0 0 14px rgb(var(--eve-deep-rgb) / 78%);
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
